@@ -1,72 +1,85 @@
-% BUILD_SHIP_MODEL  Build & save the Simulink model of the fuzzy ship autopilot.
-%   Closed loop: e = psi_ref - psi ; [e;r] -> FLC -> rate/position limits
-%   -> + wave disturbance -> Nomoto ship (K=0.35, T=18) -> r -> psi.
-%   Track: x' = V sin(psi), y' = V cos(psi), V = 6 m/s.
-%   Run once, then use open_ship.m / run_ship_sim.m.
+function mdl = build_ship_model(fis)
+% BUILD_SHIP_MODEL  Programmatically build the Simulink ship-autopilot loop.
+%   Plant : 1st-order Nomoto  T*dr/dt + r = K*(delta + delta_wave)
+%           T = 18 s, K = 0.35 1/s  (representative small coastal vessel)
+%           psi = integral(r);  all angles in degrees.
+%   Rudder servo: rate limit +/-5 deg/s, position saturation +/-35 deg.
+%   Wave disturbance: equivalent rudder noise (3 sinusoids, sea state ~3-4).
+%   Scenario (100 s): course keeping psi_ref = 0 deg for t < 30 s,
+%           then a +20 deg course change. Forward speed V = 6 m/s for track.
+%   No PID branch: single fuzzy autopilot, per project requirement.
 
 mdl = 'ShipAutopilot';
-if bdIsLoaded(mdl), close_system(mdl, 0); end
-new_system(mdl); load_system(mdl);
+if bdIsLoaded(mdl), close_system(mdl,0); end
+new_system(mdl);
+set_param(mdl,'Solver','ode4','FixedStep','0.01','StopTime','100');
 
-K = 0.35; T = 18; V = 6;                 % Nomoto gain [1/s], time const [s], speed [m/s]
-set_param(mdl, 'Solver','ode4', 'FixedStep','0.01', 'StopTime','100');
+% ---------- base-workspace variables ----------
+assignin('base','fis_ship',fis);
+dt = 0.01; t = (0:dt:100)';
+ref = zeros(size(t)); ref(t>=30) = 20;
+assignin('base','refTS',timeseries(ref,t));
+wave = 1.2*sin(0.35*t) + 0.8*sin(0.9*t+0.7) + 0.5*sin(1.7*t+2.1);
+assignin('base','waveTS',timeseries(wave,t));
 
-add_block('simulink/Sources/From Workspace', [mdl '/RefHeading'], ...
-    'VariableName','refTS', 'Position',[30 60 120 90]);
-add_block('simulink/Sources/From Workspace', [mdl '/WaveDist'], ...
-    'VariableName','waveTS', 'Position',[30 250 120 280]);
-add_block('simulink/Math Operations/Sum', [mdl '/HeadErr'], ...
-    'Inputs','+-', 'Position',[170 65 200 95]);
-add_block('simulink/Signal Routing/Mux', [mdl '/Mux'], ...
-    'Inputs','2', 'Position',[250 120 255 180]);
-add_block('fuzzylogiccontrollerlib/Fuzzy Logic Controller', [mdl '/FLC'], ...
-    'FIS','fis_ship', 'Position',[300 120 380 180]);
-add_block('simulink/Discontinuities/Rate Limiter', [mdl '/RudderRate'], ...
-    'RisingSlewLimit','5', 'FallingSlewLimit','-5', 'Position',[420 130 460 170]);
-add_block('simulink/Discontinuities/Saturation', [mdl '/RudderSat'], ...
-    'UpperLimit','35', 'LowerLimit','-35', 'Position',[500 130 540 170]);
-add_block('simulink/Math Operations/Sum', [mdl '/RudderPlusWave'], ...
-    'Inputs','++', 'Position',[580 140 610 170]);
-add_block('simulink/Continuous/Transfer Fcn', [mdl '/Nomoto'], ...
-    'Numerator','[0.35]', 'Denominator','[18 1]', 'Position',[650 130 730 170]);
-add_block('simulink/Continuous/Integrator', [mdl '/Heading'], ...
-    'Position',[780 130 810 170]);
+% ---------- helpers ----------
+    function b = ab(lib,name,pos,varargin)
+        b = add_block(lib,[mdl '/' name],'Position',pos,varargin{:});
+    end
+    function ln(src,sp,dst,dp)
+        ps = get_param(src,'PortHandles');
+        pd = get_param(dst,'PortHandles');
+        add_line(mdl,ps.Outport(sp),pd.Inport(dp),'autorouting','on');
+    end
 
-% --- track over ground ---
-add_block('simulink/Math Operations/Gain', [mdl '/Deg2Rad'], ...
-    'Gain','pi/180', 'Position',[850 220 890 250]);
-add_block('simulink/Math Operations/Trigonometric Function', [mdl '/Sin'], ...
-    'Operator','sin', 'Position',[930 200 960 230]);
-add_block('simulink/Math Operations/Trigonometric Function', [mdl '/Cos'], ...
-    'Operator','cos', 'Position',[930 260 960 290]);
-add_block('simulink/Math Operations/Gain', [mdl '/Vx'], 'Gain','6', 'Position',[1000 200 1030 230]);
-add_block('simulink/Math Operations/Gain', [mdl '/Vy'], 'Gain','6', 'Position',[1000 260 1030 290]);
-add_block('simulink/Continuous/Integrator', [mdl '/PosX'], 'Position',[1070 200 1100 230]);
-add_block('simulink/Continuous/Integrator', [mdl '/PosY'], 'Position',[1070 260 1100 290]);
+% ---------- reference / disturbance ----------
+bRef  = ab('simulink/Sources/From Workspace','RefHeading',[30 60 120 92], ...
+    'VariableName','refTS','SampleTime','0');
+bWave = ab('simulink/Sources/From Workspace','WaveDist',[30 320 120 352], ...
+    'VariableName','waveTS','SampleTime','0');
 
-% --- logging ---
-logs = {'psi','r','e','dcmd','dact','ref','wave','x','y'};
-srcs = {'Heading/1','Nomoto/1','HeadErr/1','FLC/1','RudderSat/1','RefHeading/1','WaveDist/1','PosX/1','PosY/1'};
-for i = 1:numel(logs)
-    add_block('simulink/Sinks/To Workspace', [mdl '/log_' logs{i}], ...
-        'VariableName', logs{i}, 'SaveFormat','Timeseries', ...
-        'Position',[1180 40+45*i 1260 70+45*i]);
+% ---------- controller ----------
+bE   = ab('simulink/Math Operations/Sum','HeadErr',[200 60 220 80],'Inputs','+-');
+bMux = ab('simulink/Signal Routing/Mux','Mux',[260 60 265 140],'Inputs','2');
+bFLC = ab(sprintf('fuzblock/Fuzzy Logic \nController'),'FLC',[300 70 390 120],'FIS','fis_ship');
+bRate = ab('simulink/Discontinuities/Rate Limiter','RudderRate',[430 80 465 110], ...
+    'RisingSlewLimit','5','FallingSlewLimit','-5');
+bSat = ab('simulink/Discontinuities/Saturation','RudderSat',[500 80 535 110], ...
+    'UpperLimit','35','LowerLimit','-35');
+ln(bRef,1,bE,1); ln(bE,1,bMux,1); ln(bMux,1,bFLC,1);
+ln(bFLC,1,bRate,1); ln(bRate,1,bSat,1);
+
+% ---------- plant ----------
+bSumD = ab('simulink/Math Operations/Sum','RudderPlusWave',[580 90 600 110],'Inputs','++');
+bNom  = ab('simulink/Continuous/Transfer Fcn','Nomoto',[640 85 730 115], ...
+    'Numerator','[0.35]','Denominator','[18 1]');
+bPsi  = ab('simulink/Continuous/Integrator','Heading',[770 90 800 120],'InitialCondition','0');
+ln(bSat,1,bSumD,1); ln(bWave,1,bSumD,2);
+ln(bSumD,1,bNom,1); ln(bNom,1,bPsi,1);
+ln(bPsi,1,bE,2);          % heading feedback
+ln(bNom,1,bMux,2);        % yaw-rate feedback
+
+% ---------- track kinematics (x east, y north) ----------
+bDeg = ab('simulink/Math Operations/Gain','Deg2Rad',[840 90 870 120],'Gain','pi/180');
+bSin = ab('simulink/Math Operations/Trigonometric Function','Sin',[900 55 930 85],'Operator','sin');
+bCos = ab('simulink/Math Operations/Trigonometric Function','Cos',[900 130 930 160],'Operator','cos');
+bVx  = ab('simulink/Math Operations/Gain','Vx',[960 55 990 85],'Gain','6');
+bVy  = ab('simulink/Math Operations/Gain','Vy',[960 130 990 160],'Gain','6');
+bX   = ab('simulink/Continuous/Integrator','PosX',[1020 55 1050 85],'InitialCondition','0');
+bY   = ab('simulink/Continuous/Integrator','PosY',[1020 130 1050 160],'InitialCondition','0');
+ln(bPsi,1,bDeg,1); ln(bDeg,1,bSin,1); ln(bDeg,1,bCos,1);
+ln(bSin,1,bVx,1); ln(bCos,1,bVy,1); ln(bVx,1,bX,1); ln(bVy,1,bY,1);
+
+% ---------- logging ----------
+logs = {'psi',bPsi; 'r',bNom; 'e',bE; 'dcmd',bFLC; 'dact',bSat; ...
+        'ref',bRef; 'wave',bWave; 'x',bX; 'y',bY};
+for i = 1:size(logs,1)
+    nm = logs{i,1}; src = logs{i,2};
+    yy = 220 + (i-1)*45;
+    bT = ab('simulink/Sinks/To Workspace',['log_' nm],[1120 yy 1190 yy+30], ...
+        'VariableName',nm,'SaveFormat','Timeseries');
+    ln(src,1,bT,1);
 end
 
-% --- wiring ---
-L = { 'RefHeading/1','HeadErr/1'; 'Heading/1','HeadErr/2'; ...
-      'HeadErr/1','Mux/1'; 'Nomoto/1','Mux/2'; 'Mux/1','FLC/1'; ...
-      'FLC/1','RudderRate/1'; 'RudderRate/1','RudderSat/1'; ...
-      'RudderSat/1','RudderPlusWave/1'; 'WaveDist/1','RudderPlusWave/2'; ...
-      'RudderPlusWave/1','Nomoto/1'; 'Nomoto/1','Heading/1'; ...
-      'Heading/1','Deg2Rad/1'; 'Deg2Rad/1','Sin/1'; 'Deg2Rad/1','Cos/1'; ...
-      'Sin/1','Vx/1'; 'Cos/1','Vy/1'; 'Vx/1','PosX/1'; 'Vy/1','PosY/1' };
-for i = 1:size(L,1)
-    add_line(mdl, L{i,1}, L{i,2}, 'autorouting','on');
+set_param(mdl,'SimulationCommand','update');
 end
-for i = 1:numel(logs)
-    add_line(mdl, srcs{i}, ['log_' logs{i} '/1'], 'autorouting','on');
-end
-
-save_system(mdl, fullfile(pwd, [mdl '.slx']));
-fprintf('Model saved: %s.slx\n', mdl);

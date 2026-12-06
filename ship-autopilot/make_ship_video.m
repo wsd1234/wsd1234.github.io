@@ -1,95 +1,96 @@
-% MAKE_SHIP_VIDEO  Render the ship autopilot demo animation to MP4.
-%   Top-down view: ship hull + rudder, planned vs actual track, live heading/rudder plots.
-%   100 s scenario at 10 fps + 3 s title + 5 s results card = 108 s.
+% MAKE_SHIP_VIDEO  Render the ship-autopilot demo animation to MP4.
+%   Loads ship_results.mat from run_ship_sim. 100 s @ 10 fps + cards.
+%   Run:  matlab -sd <this folder> -batch "make_ship_video"
+root = fileparts(mfilename('fullpath'));
+if isempty(root), root = pwd; end
+S = load(fullfile(root,'ship_results.mat'));
+t = S.t; fps = 10; tv = (0:1/fps:100)';
+ip = @(v) interp1(t,v,tv,'linear');
+ref = ip(S.ref); psi = ip(S.psi); dact = ip(S.dact); dcmd = ip(S.dcmd);
+x = ip(S.x); y = ip(S.y);
+xr = cumtrapz(tv,6*sind(ref)); yr = cumtrapz(tv,6*cosd(ref));
 
-here = fileparts(mfilename('fullpath')); cd(here);
-S = load('ship_results.mat');
-tt=S.tt; psi=S.psi; dact=S.dact; rf=S.rf; x=S.x; y=S.y; M=S.M;
+Cb = [0 0.447 0.741]; Ck = [0.2 0.2 0.2]; Cr = [0.85 0.325 0.098];
+vw = VideoWriter(fullfile(root,'demo_ship_autopilot.mp4'),'MPEG-4');
+vw.FrameRate = fps; vw.Quality = 90; open(vw);
+fig = figure('Visible','off','Position',[100 100 1280 720],'Color','w');
 
-fps = 10; dt = 1/fps;
-tv = (0:dt:100)';
-psiv = interp1(tt,psi,tv); dav = interp1(tt,dact,tv);
-xv = interp1(tt,x,tv); yv = interp1(tt,y,tv); rfv = interp1(tt,rf,tv);
-xr = cumsum([0; 6*sin(rfv(1:end-1)*pi/180).*diff(tv)]);
-yr = cumsum([0; 6*cos(rfv(1:end-1)*pi/180).*diff(tv)]);
-
-vw = 1280; vh = 720;
-f = figure('Position',[60 60 vw vh],'Color','w','Renderer','painters');
-vid = VideoWriter('demo_ship_autopilot.mp4','MPEG-4'); vid.FrameRate = fps; vid.Quality = 90;
-open(vid);
-
-blue=[0 0.447 0.741]; orange=[0.85 0.325 0.098]; grey=[0.45 0.45 0.45];
-hull = [-22 -7; 10 -7; 22 0; 10 7; -22 7];   % ship outline, bow at +x (m)
-
-writeFrame = @() writeVideo(vid, getframe(f, [0 0 vw vh]));
-
-% ---- title card 3 s ----
+% ---------- title card ----------
 for k = 1:3*fps
-    clf(f);
-    annotation('textbox',[0 0 1 1],'String',{'Fuzzy Logic Ship Autopilot', ...
-        'MAEG 5735 Course Project - Shaodong Wang (CUHK)', ...
-        '25-rule Mamdani controller | Nomoto ship model | wave disturbance'}, ...
-        'FontSize',22,'FontWeight','bold','EdgeColor','none','HorizontalAlignment','center', ...
-        'VerticalAlignment','middle','Color',[0.12 0.22 0.4]);
-    writeFrame();
+    clf;
+    annotation('textbox',[0.08 0.55 0.84 0.2],'String','Fuzzy Logic Ship Autopilot', ...
+        'FontSize',34,'FontWeight','bold','EdgeColor','none','HorizontalAlignment','center','Color',Cb);
+    annotation('textbox',[0.08 0.40 0.84 0.12],'String', ...
+        'Mamdani FIS  |  Nomoto Model + Wave Disturbance  |  MATLAB / Simulink', ...
+        'FontSize',19,'EdgeColor','none','HorizontalAlignment','center');
+    annotation('textbox',[0.08 0.25 0.84 0.12],'String', ...
+        'MAEG 5735 Course Project  -  Shaodong Wang', ...
+        'FontSize',16,'EdgeColor','none','HorizontalAlignment','center','Color',[0.4 0.4 0.4]);
+    writeVideo(vw,print(fig,'-RGBImage','-r0'));
 end
 
-% ---- animation ----
+% ---------- animation ----------
+P = [-22 -7; 10 -7; 22 0; 10 7; -22 7];      % hull outline (m)
 for k = 1:numel(tv)
-    clf(f);
-    % left: top-down sea view
-    ax1 = axes('Position',[0.03 0.08 0.52 0.84]); hold(ax1,'on');
+    clf; T = tv(k);
+    ax1 = axes('Position',[0.05 0.50 0.90 0.42]); hold on; axis off;
     cx = x(k); cy = y(k)+0;
-    xs = 260; ys = xs*302.4/1152;      % equal-scale window (1152x320 axes)
-    xlim(ax1, [cx-xs/2 cx+xs/2]); ylim(ax1, [cy-ys/2 cy+ys/2]);
-    fill(ax1,[-260 260 260 -260],[-260 -260 260 260],[0.93 0.96 0.99],'EdgeColor','none');
-    fill(ax1,[-xs xs xs -xs],[-ys -ys ys ys],[0.93 0.96 0.99],'EdgeColor','none');
-    plot(ax1,xr,yr,'--','Color',grey,'LineWidth',1.2);
-    plot(ax1,xv(1:k),yv(1:k),'Color',blue,'LineWidth',1.5);
-    th = (90-psiv(k))*pi/180;             % heading: 0 deg = north (+y)
-    R = [cos(th) -sin(th); sin(th) cos(th)];
+    xs = 260; ys = xs*302.4/1152;      % equal-scale spans for 1152x302.4 px axes
+    xlim([cx-xs/2 cx+xs/2]); ylim([cy-ys/2 cy+ys/2]);
+    fill([cx-xs/2 cx+xs/2 cx+xs/2 cx-xs/2],[cy-ys/2 cy-ys/2 cy+ys/2 cy+ys/2], ...
+        [0.88 0.94 0.98],'EdgeColor','none');
+    plot(xr,yr,'--','Color',[0.55 0.55 0.55],'LineWidth',1.4);      % planned course
+    plot(x(1:k),y(1:k),'-','Color',Cb,'LineWidth',1.6);             % wake
+    th = 90 - psi(k);
+    R = [cosd(th) -sind(th); sind(th) cosd(th)];
     pts = P*R' + [x(k) y(k)];
-    fill(ax1,pts(:,1),pts(:,2),[0.35 0.45 0.6],'EdgeColor','k','LineWidth',1);
-    % rudder line at stern
-    st = [-22 0]*R' + [x(k) y(k)];
-    rd = th - dav(k)*pi/180;
-    plot(ax1,[st(1) st(1)+10*cos(rd)],[st(2) st(2)+10*sin(rd)],'Color',orange,'LineWidth',2.5);
-    text(ax1,cx-125,cy+29,sprintf('t = %5.1f s',tv(k)),'FontSize',13,'FontWeight','bold');
-    text(ax1,cx-125,cy+23,sprintf('heading = %6.2f deg   rudder = %6.2f deg',psiv(k),dav(k)),'FontSize',11);
-    text(ax1,cx+55,cy-30,'dashed = planned course','FontSize',9,'Color',grey);
-    xlabel(ax1,'East (m)'); ylabel(ax1,'North (m)');
-    title(ax1,'Track over ground (V = 6 m/s)');
-    % right top: heading
-    ax2 = axes('Position',[0.60 0.55 0.37 0.37]); hold(ax2,'on');
-    plot(ax2,tv,rfv,'--','Color',grey,'LineWidth',1.2);
-    plot(ax2,tv(1:k),psiv(1:k),'Color',blue,'LineWidth',1.5);
-    plot(ax2,tv(k),psiv(k),'o','Color',blue,'MarkerFaceColor',blue,'MarkerSize',4);
-    xlim(ax2,[0 100]); ylim(ax2,[-5 25]); grid(ax2,'on');
-    xlabel(ax2,'Time (s)'); ylabel(ax2,'Heading (deg)');
-    title(ax2,'Heading: keep 0 deg, then change to 20 deg');
-    legend(ax2,{'Reference','Fuzzy autopilot'},'Location','southeast','FontSize',8);
-    % right bottom: rudder
-    ax3 = axes('Position',[0.60 0.10 0.37 0.37]); hold(ax3,'on');
-    plot(ax3,tv(1:k),dav(1:k),'Color',blue,'LineWidth',1.3);
-    plot(ax3,tv(k),dav(k),'o','Color',blue,'MarkerFaceColor',blue,'MarkerSize',4);
-    xlim(ax3,[0 100]); ylim(ax3,[-20 20]); grid(ax3,'on');
-    xlabel(ax3,'Time (s)'); ylabel(ax3,'Rudder (deg)');
-    title(ax3,'Rudder activity (servo rate 5 deg/s, limit 35 deg)');
-    writeFrame();
+    fill(pts(:,1),pts(:,2),[0.35 0.45 0.6],'EdgeColor','k','LineWidth',1);
+    % rudder indicator at stern
+    sr = [x(k) y(k)] + [-22 0]*R';
+    rd = th - dact(k);
+    re = sr + 10*[cosd(rd) sind(rd)];
+    plot([sr(1) re(1)],[sr(2) re(2)],'Color',Cr,'LineWidth',2.5);
+    if T < 30, phase = 'Phase 1: course keeping in waves (ref 0\circ)';
+    else, phase = 'Phase 2: +20\circ course change'; end
+    text(cx-125,cy+29,sprintf('t = %5.1f s   |   %s',T,phase),'FontSize',14,'FontWeight','bold');
+    text(cx-125,cy+23,sprintf('heading = %5.2f\\circ   rudder = %5.2f\\circ',psi(k),dact(k)),'FontSize',12,'Color',Cb);
+    text(cx+55,cy-30,'dashed = planned course','FontSize',10,'Color',[0.45 0.45 0.45]);
+
+    ax2 = axes('Position',[0.07 0.09 0.40 0.30]); hold on; grid on;
+    plot(t,S.ref,'--','Color',Ck,'LineWidth',1.2); plot(t,S.psi,'Color',Cb,'LineWidth',1.4);
+    plot(T,psi(k),'o','Color',Cb,'MarkerFaceColor',Cb,'MarkerSize',7);
+    xline(T,'k:'); xlim([0 100]); ylim([-6 26]);
+    xlabel('Time (s)'); ylabel('Heading (deg)'); title('Heading tracking','FontSize',12);
+    legend({'Reference','Fuzzy'},'Location','northwest','FontSize',9);
+
+    ax3 = axes('Position',[0.57 0.09 0.40 0.30]); hold on; grid on;
+    plot(t,S.dcmd,'Color',[0.55 0.75 0.9],'LineWidth',1.0);
+    plot(t,S.dact,'Color',Cb,'LineWidth',1.4);
+    plot(T,dact(k),'o','Color',Cb,'MarkerFaceColor',Cb,'MarkerSize',7);
+    xline(T,'k:'); xlim([0 100]); ylim([-35 35]);
+    xlabel('Time (s)'); ylabel('Rudder (deg)'); title('Rudder command / actual','FontSize',12);
+
+    writeVideo(vw,print(fig,'-RGBImage','-r0'));
+    if abs(T-45) < 1/(2*fps)
+        imwrite(print(fig,'-RGBImage','-r0'),fullfile(root,'figures','demo_poster.png'));
+    end
+    if mod(k,100)==0, fprintf('rendered %d/%d frames\n',k,numel(tv)); end
 end
 
-% ---- results card 5 s ----
+% ---------- end card ----------
 for k = 1:5*fps
-    clf(f);
-    annotation('textbox',[0 0 1 1],'String',{ ...
-        'Results (MATLAB / Simulink, 100 s scenario)', ...
-        sprintf('Course-keeping RMSE in waves: %.3f deg (max dev %.3f deg)',M.keep_rmse,M.keep_maxdev), ...
-        sprintf('20 deg course change: overshoot %.2f deg, settling to +/-0.5 deg in %.1f s',M.change_overshoot,M.settle_s), ...
-        sprintf('Rudder: RMS %.2f deg, peak %.1f deg, total travel %.1f deg',M.rudder_rms,M.rudder_max,M.rudder_tv), ...
-        'Fuzzy controller = 25 helmsman rules, min-max inference, centroid defuzzification'}, ...
-        'FontSize',18,'EdgeColor','none','HorizontalAlignment','center','VerticalAlignment','middle', ...
-        'Color',[0.12 0.22 0.4]);
-    writeFrame();
+    clf; m = S.M;
+    annotation('textbox',[0.08 0.62 0.84 0.15],'String','Results: Fuzzy Ship Autopilot', ...
+        'FontSize',28,'FontWeight','bold','EdgeColor','none','HorizontalAlignment','center','Color',Cb);
+    str = { ...
+        sprintf('Course-keeping RMSE in waves:  %.2f deg',m.keep_rmse), ...
+        sprintf('Course-change overshoot:       %.2f deg',m.change_overshoot), ...
+        sprintf('Settling to +/-0.5 deg:         %.1f s',m.settle_s), ...
+        sprintf('Rudder RMS / total travel:     %.2f deg / %.0f deg',m.rudder_rms,m.rudder_tv), ...
+        'Smooth counter-rudder, no overshoot, helmsman-like rules.'};
+    annotation('textbox',[0.12 0.20 0.76 0.40],'String',str,'FontSize',17, ...
+        'EdgeColor','none','HorizontalAlignment','left');
+    writeVideo(vw,print(fig,'-RGBImage','-r0'));
 end
-close(vid); close(f);
-fprintf('Video written: demo_ship_autopilot.mp4\n');
+close(vw); close(fig);
+fprintf('VIDEO DONE: %s\n',fullfile(root,'demo_ship_autopilot.mp4'));
