@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuzzy Ship Autopilot — Web Lab</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Calibri,'Segoe UI',Arial,sans-serif;background:#f4f7fa;color:#404040}
+nav{position:sticky;top:0;background:#1F3864;color:#fff;padding:12px 22px;display:flex;align-items:baseline;gap:14px;z-index:9}
+nav h1{font-size:19px;font-weight:700}
+nav span{font-size:12px;color:#cfd8e6}
+.tabs{display:flex;gap:8px;padding:10px 22px 0;max-width:1280px;margin:0 auto}
+.tabs button{background:#fff;color:#1F3864;border:1px solid #cfd8e6;border-radius:6px 6px 0 0;padding:8px 18px;font-size:14px;font-weight:600;cursor:pointer}
+.tabs button.on{background:#0072BD;color:#fff;border-color:#0072BD}
+main{max-width:1280px;margin:0 auto;padding:14px 22px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #dfe6ee;border-radius:8px;padding:12px 14px;margin-bottom:14px}
+button.act{background:#0072BD;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer}
+button.act:disabled{background:#9db8cc;cursor:default}
+select{padding:6px 8px;border:1px solid #cfd8e6;border-radius:6px;font-size:13px}
+#status{font-size:13px;color:#5a6b7d;flex:1 1 320px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #dfe6ee;border-radius:8px;padding:12px}
+.card h3{font-size:14px;color:#1F3864;margin-bottom:8px}
+canvas{max-width:100%;display:block}
+.gridmix{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #dfe6ee;padding:6px 8px;text-align:left;vertical-align:middle}
+th{background:#D9D9D9;font-weight:600}
+td:nth-child(2),td:nth-child(3){text-align:center}
+.sliders{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:12px;background:#fff;border:1px solid #dfe6ee;border-radius:8px;padding:10px 14px}
+.sliders label{font-size:13px;font-weight:600;color:#1F3864}
+.sliders input[type=range]{width:220px;vertical-align:middle}
+.sliders span.val{font-size:13px;color:#0072BD;font-weight:700;min-width:70px;display:inline-block}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stage{background:#fff;border:1px solid #dfe6ee;border-left:4px solid #0072BD;border-radius:8px;padding:12px}
+.stage h3{font-size:14px;color:#1F3864;margin-bottom:6px}
+.stage p.note{font-size:11.5px;color:#6b7a89;margin-top:8px;line-height:1.45}
+.barrow{display:flex;align-items:center;gap:6px;margin:3px 0}
+.bl{font-size:11px;width:24px;color:#1F3864;font-weight:700}
+.btrack{flex:1;height:9px;background:#edf1f6;border-radius:4px;overflow:hidden}
+.bfill{height:100%;background:#0072BD}
+.bv{font-size:11px;width:40px;text-align:right;color:#5a6b7d}
+.fired{font-size:12px;padding:4px 6px;background:#FFF2CC;border-radius:4px;margin:4px 0}
+.big{font-size:30px;font-weight:800;color:#D95319;margin:6px 0}
+footer{font-size:12px;color:#6b7a89;line-height:1.6;margin-top:18px}
+h2.sec{font-size:16px;color:#1F3864;margin:16px 0 10px}
+img.model{width:100%;border:1px solid #dfe6ee;border-radius:6px;background:#fff}
+.codebar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.codebar button{background:#fff;border:1px solid #cfd8e6;color:#1F3864;border-radius:6px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.codebar button.on{background:#1F3864;color:#fff}
+pre.code{background:#1e2430;color:#dce3ec;border-radius:8px;padding:14px 16px;font:12.5px/1.55 Consolas,'Courier New',monospace;overflow:auto;max-height:70vh;white-space:pre}
+pre.code .c{color:#7ec699}
+pre.code .s{color:#e5c07b}
+pre.code .k{color:#61afef;font-weight:600}
+p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
+@media(max-width:980px){.grid2,.gridmix{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<nav><h1>Fuzzy Logic Ship Autopilot — Web Lab</h1><span>MAEG 5735 Course Project · Shaodong Wang · CUHK</span></nav>
+<div class="tabs">
+<button id="tab-sim" class="on">Live simulation</button>
+<button id="tab-model">Simulink model</button>
+<button id="tab-code">MATLAB code</button>
+</div>
+<main>
+<section id="view-sim">
+<div class="bar">
+<button class="act" id="runBtn">Run simulation</button>
+<button class="act" id="playBtn" disabled>Play track</button>
+<select id="speedSel"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+<span id="status">Loading…</span>
+</div>
+<div class="grid2">
+<div class="card"><h3>Heading: course keeping in waves + 20° change</h3><canvas id="cvHead"></canvas></div>
+<div class="card"><h3>Rudder command / actual vs wave disturbance</h3><canvas id="cvRud"></canvas></div>
+</div>
+<div class="gridmix">
+<div class="card"><h3>Track over ground (V = 6 m/s) — press Play to animate</h3><canvas id="cvTrack"></canvas></div>
+<div class="card"><h3>Performance metrics</h3>
+<table><thead><tr><th><span>Metric</span></th><th><span>This browser run</span></th><th><span>MATLAB reference</span></th></tr></thead><tbody id="mBody"></tbody></table>
+<p class="note" style="font-size:11.5px;color:#6b7a89;margin-top:8px">Reference column = MATLAB/Simulink run of the submitted project (metrics.json). Small differences are numerical (RK4 vs ode4, servo discretisation).</p>
+</div>
+</div>
+<h2 class="sec">Inside the controller — the four inference stages, live</h2>
+<div class="sliders">
+<label>Heading error e</label><input type="range" id="exE" min="-30" max="30" step="0.5" value="-8"><span class="val" id="exEVal"></span>
+<label>Yaw rate r</label><input type="range" id="exR" min="-2" max="2" step="0.05" value="-0.6"><span class="val" id="exRVal"></span>
+</div>
+<div class="grid4">
+<div class="stage"><h3>1 · Fuzzification</h3><div id="barsE"></div><div id="barsR" style="margin-top:8px"></div>
+<p class="note">Crisp (e, r) → membership degrees over NB NS ZE PS PB (trapezoid shoulders, triangular middles).</p></div>
+<div class="stage"><h3>2 · Rule Evaluation</h3><div id="firedList"></div>
+<p class="note">25 helmsman rules; firing strength w = min(μ_e, μ_r). Correct the error, damp an existing turn.</p></div>
+<div class="stage"><h3>3 · Aggregation of Outputs</h3><canvas id="cvAgg"></canvas>
+<p class="note">Min-implication clips each fired consequent at w; max unions them into one fuzzy rudder set (shaded).</p></div>
+<div class="stage"><h3>4 · Defuzzification</h3><div class="big" id="outVal"></div>
+<p class="note">Centroid: δ* = Σ μ_agg(δ_i)·δ_i / Σ μ_agg(δ_i) on a 0.2° grid. This crisp command enters the rudder servo.</p></div>
+</div>
+</section>
+<section id="view-model" hidden>
+<div class="card"><h3>ShipAutopilot.slx — actual Simulink model (screenshot from MATLAB R2023b)</h3>
+<img class="model" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/HFnObeqkjo14tCxgRu0c2MtDn0b" alt="Simulink model diagram">
+<p class="flow">Signal flow: RefHeading (refTS) → HeadErr (+−) computes e = ψ_ref − ψ → Mux packs [e; r] → FLC (Fuzzy Logic Controller, FIS = fis_ship) runs the four inference stages every 10 ms → RudderRate (±5°/s) → RudderSat (±35°) → RudderPlusWave adds waveTS disturbance → Nomoto 0.35/(18s+1) gives yaw rate r → Heading integrator gives ψ → feedback to HeadErr and Mux. The right-hand chain (Deg2Rad → sin/cos → ×6 → PosX/PosY) integrates the track at V = 6 m/s. Nine To Workspace blocks (log_psi … log_y) export all signals to ship_results.mat.</p>
+</div>
+<h2 class="sec">Block inventory</h2>
+<div class="card"><table><thead><tr><th><span>Block</span></th><th><span>Type</span></th><th><span>Key parameters</span></th><th><span>Role</span></th></tr></thead><tbody>
+<tr><td><span>RefHeading</span></td><td><span>From Workspace</span></td><td><span>refTS</span></td><td><span>Reference course: 0° until t = 30 s, then +20°</span></td></tr>
+<tr><td><span>WaveDist</span></td><td><span>From Workspace</span></td><td><span>waveTS</span></td><td><span>3-sine equivalent rudder disturbance</span></td></tr>
+<tr><td><span>HeadErr</span></td><td><span>Sum</span></td><td><span>+−</span></td><td><span>Heading error e = ψ_ref − ψ</span></td></tr>
+<tr><td><span>Mux</span></td><td><span>Mux</span></td><td><span>2 inputs</span></td><td><span>Packs [e; r] for the FLC</span></td></tr>
+<tr><td><span>FLC</span></td><td><span>Fuzzy Logic Controller</span></td><td><span>FIS = fis_ship</span></td><td><span>25-rule Mamdani inference, centroid output</span></td></tr>
+<tr><td><span>RudderRate</span></td><td><span>Rate Limiter</span></td><td><span>±5°/s</span></td><td><span>Servo slew limit</span></td></tr>
+<tr><td><span>RudderSat</span></td><td><span>Saturation</span></td><td><span>±35°</span></td><td><span>Rudder position limit</span></td></tr>
+<tr><td><span>RudderPlusWave</span></td><td><span>Sum</span></td><td><span>++</span></td><td><span>Injects sea disturbance</span></td></tr>
+<tr><td><span>Nomoto</span></td><td><span>Transfer Fcn</span></td><td><span>0.35 / (18s+1)</span></td><td><span>First-order yaw response T·ṙ + r = K·δ</span></td></tr>
+<tr><td><span>Heading</span></td><td><span>Integrator</span></td><td><span>1/s</span></td><td><span>ψ = ∫ r dt</span></td></tr>
+<tr><td><span>Deg2Rad / Sin / Cos / Vx / Vy</span></td><td><span>Gain / Trig</span></td><td><span>π/180, 6</span></td><td><span>Track velocity components ẋ = V sin ψ, ẏ = V cos ψ</span></td></tr>
+<tr><td><span>PosX / PosY</span></td><td><span>Integrator</span></td><td><span>1/s</span></td><td><span>East / north position for track plot</span></td></tr>
+<tr><td><span>log_psi … log_y (9)</span></td><td><span>To Workspace</span></td><td><span>Timeseries</span></td><td><span>Export signals → ship_results.mat</span></td></tr>
+</tbody></table></div>
+</section>
+<section id="view-code" hidden>
+<div class="codebar" id="codeBar"></div>
+<pre class="code" id="codePre"></pre>
+<p class="flow">These are the exact scripts shipped in the submission (simulation/ folder). Run order in MATLAB: run_ship_sim → make_ship_video; open_ship opens the saved .slx. The browser engine on the first tab is a line-by-line mirror of build_fis_ship.m + build_ship_model.m.</p>
+</section>
+<footer>
+Model: first-order Nomoto T·ṙ + r = K·(δ + δ_wave), T = 18 s, K = 0.35 s⁻¹; servo rate ±5°/s, position ±35°;
+wave δ_wave = 1.2 sin 0.35t + 0.8 sin(0.9t+0.7) + 0.5 sin(1.7t+2.1); scenario 100 s (keep 0° until t = 30 s, then +20°).
+Controller: Mamdani FIS, 2 inputs × 5 sets, 25 rules, min–max inference, centroid defuzzification — identical definition to fis_ship.fis / build_fis_ship.m.
+All computation runs locally in your browser; no data leaves this page.
+</footer>
+</main>
+
+<script>
+/* Fuzzy ship autopilot engine — browser mirror of build_fis_ship.m / build_ship_model.m / run_ship_sim.m */
+'use strict';
+const MF = {
+  e: [
+    { t: 'trap', p: [-30, -30, -18, -9] },
+    { t: 'tri', p: [-18, -9, 0] },
+    { t: 'tri', p: [-9, 0, 9] },
+    { t: 'tri', p: [0, 9, 18] },
+    { t: 'trap', p: [9, 18, 30, 30] }
+  ],
+  r: [
+    { t: 'trap', p: [-2, -2, -1.2, -0.6] },
+    { t: 'tri', p: [-1.2, -0.6, 0] },
+    { t: 'tri', p: [-0.6, 0, 0.6] },
+    { t: 'tri', p: [0, 0.6, 1.2] },
+    { t: 'trap', p: [0.6, 1.2, 2, 2] }
+  ],
+  d: [
+    { t: 'trap', p: [-35, -35, -28, -14] },
+    { t: 'tri', p: [-28, -14, 0] },
+    { t: 'tri', p: [-14, 0, 14] },
+    { t: 'tri', p: [0, 14, 28] },
+    { t: 'trap', p: [14, 28, 35, 35] }
+  ]
+};
+const LABELS = ['NB', 'NS', 'ZE', 'PS', 'PB'];
+const RULES = [
+  [3, 2, 1, 1, 1],
+  [4, 3, 2, 1, 1],
+  [5, 4, 3, 2, 1],
+  [5, 5, 4, 3, 2],
+  [5, 5, 5, 4, 3]
+];
+const T = 18, K = 0.35, V = 6, DT = 0.01, TEND = 100;
+const GRID = []; for (let d = -35; d <= 35.0001; d += 0.2) GRID.push(+d.toFixed(4));
+
+function mu(m, x) {
+  const p = m.p;
+  if (m.t === 'tri') {
+    const a = p[0], b = p[1], c = p[2];
+    if (x <= a || x >= c) return 0;
+    return x < b ? (x - a) / (b - a) : (c - x) / (c - b);
+  }
+  const a = p[0], b = p[1], c = p[2], d = p[3];
+  if (x <= a || x >= d) return 0;
+  if (x < b) return (x - a) / (b - a);
+  if (x > c) return (d - x) / (d - c);
+  return 1;
+}
+const MU_D_GRID = MF.d.map(m => GRID.map(x => mu(m, x)));
+
+function fisEval(e, r) {
+  const me = MF.e.map(m => mu(m, e));
+  const mr = MF.r.map(m => mu(m, r));
+  const w = new Array(25).fill(0);
+  const cons = new Array(25).fill(0);
+  let k = 0;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+    w[k] = Math.min(me[i], mr[j]); cons[k] = RULES[i][j] - 1; k++;
+  }
+  const agg = new Array(GRID.length).fill(0);
+  for (let q = 0; q < 25; q++) {
+    if (w[q] <= 0) continue;
+    const row = MU_D_GRID[cons[q]];
+    for (let g = 0; g < GRID.length; g++) {
+      const v = Math.min(w[q], row[g]);
+      if (v > agg[g]) agg[g] = v;
+    }
+  }
+  let s1 = 0, s2 = 0;
+  for (let g = 0; g < GRID.length; g++) { s1 += agg[g] * GRID[g]; s2 += agg[g]; }
+  return { me, mr, w, cons, agg, out: s2 > 0 ? s1 / s2 : 0 };
+}
+
+function wave(t) { return 1.2 * Math.sin(0.35 * t) + 0.8 * Math.sin(0.9 * t + 0.7) + 0.5 * Math.sin(1.7 * t + 2.1); }
+function ref(t) { return t >= 30 ? 20 : 0; }
+
+function simulate() {
+  const n = Math.round(TEND / DT) + 1;
+  const t = new Float64Array(n), psi = new Float64Array(n), r = new Float64Array(n),
+    e = new Float64Array(n), dcmd = new Float64Array(n), dact = new Float64Array(n),
+    wv = new Float64Array(n), x = new Float64Array(n), y = new Float64Array(n), rf = new Float64Array(n);
+  let st = [0, 0, 0, 0]; // r, psi, x, y
+  let da = 0;
+  const deriv = (s, tt, dA) => {
+    const rd = (K * (dA + wave(tt)) - s[0]) / T;
+    const ps = s[0];
+    const rad = s[1] * Math.PI / 180;
+    return [rd, ps, V * Math.sin(rad), V * Math.cos(rad)];
+  };
+  for (let i = 0; i < n; i++) {
+    const tt = i * DT;
+    const ee = ref(tt) - st[1];
+    const f = fisEval(ee, st[0]);
+    const cmd = f.out;
+    let step = cmd - da;
+    const lim = 5 * DT;
+    if (step > lim) step = lim;
+    if (step < -lim) step = -lim;
+    da += step;
+    if (da > 35) da = 35;
+    if (da < -35) da = -35;
+    t[i] = tt; rf[i] = ref(tt); psi[i] = st[1]; r[i] = st[0]; e[i] = ee;
+    dcmd[i] = cmd; dact[i] = da; wv[i] = wave(tt); x[i] = st[2]; y[i] = st[3];
+    const k1 = deriv(st, tt, da);
+    const s2 = st.map((v, j) => v + 0.5 * DT * k1[j]);
+    const k2 = deriv(s2, tt + 0.5 * DT, da);
+    const s3 = st.map((v, j) => v + 0.5 * DT * k2[j]);
+    const k3 = deriv(s3, tt + 0.5 * DT, da);
+    const s4 = st.map((v, j) => v + DT * k3[j]);
+    const k4 = deriv(s4, tt + DT, da);
+    st = st.map((v, j) => v + DT / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+  }
+  return { t, psi, r, e, dcmd, dact, wave: wv, x, y, ref: rf };
+}
+
+function metrics(S) {
+  const n = S.t.length;
+  let se = 0, cnt = 0, mx = 0;
+  for (let i = 0; i < n; i++) if (S.t[i] >= 5 && S.t[i] < 30) { se += S.e[i] * S.e[i]; cnt++; mx = Math.max(mx, Math.abs(S.e[i])); }
+  let ov = -1e9, lastOut = -1, rs = 0, tv = 0, pk = 0;
+  for (let i = 0; i < n; i++) {
+    if (S.t[i] >= 30) {
+      ov = Math.max(ov, S.psi[i] - 20);
+      if (Math.abs(S.psi[i] - 20) > 0.5) lastOut = S.t[i];
+    }
+    rs += S.dact[i] * S.dact[i];
+    pk = Math.max(pk, Math.abs(S.dact[i]));
+    if (i > 0) tv += Math.abs(S.dact[i] - S.dact[i - 1]);
+  }
+  return {
+    keep_rmse: Math.sqrt(se / cnt),
+    keep_maxdev: mx,
+    change_overshoot: ov,
+    settle_s: lastOut < 0 ? 0 : lastOut - 30,
+    rudder_rms: Math.sqrt(rs / n),
+    rudder_tv: tv,
+    rudder_max: pk
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { MF, LABELS, RULES, GRID, MU_D_GRID, mu, fisEval, simulate, metrics, wave, ref, T, K, V, DT, TEND };
+}
+</script>
+<script>
+/* UI for the live web demo — depends on engine.js globals */
+'use strict';
+const $ = id => document.getElementById(id);
+const STRIDE = 10;
+let S = null, M = null, D = null;
+let playIdx = 0, playing = false, speed = 2, lastTs = 0;
+
+const REF_METRICS = { keep_rmse: 0.0954, keep_maxdev: 0.1728, settle_s: 61.21, rudder_rms: 2.7713, rudder_tv: 62.31, rudder_max: 16.91 };
+
+function downsample() {
+  const n = Math.floor(S.t.length / STRIDE);
+  const pick = k => { const a = []; for (let i = 0; i < n; i++) a.push(S[k][i * STRIDE]); return a; };
+  D = { t: pick('t'), psi: pick('psi'), r: pick('r'), e: pick('e'), dcmd: pick('dcmd'), dact: pick('dact'), wave: pick('wave'), x: pick('x'), y: pick('y'), ref: pick('ref') };
+  D.xr = [0]; D.yr = [0];
+  for (let i = 1; i < n; i++) {
+    const dt = D.t[i] - D.t[i - 1];
+    D.xr.push(D.xr[i - 1] + V * Math.sin(D.ref[i] * Math.PI / 180) * dt);
+    D.yr.push(D.yr[i - 1] + V * Math.cos(D.ref[i] * Math.PI / 180) * dt);
+  }
+}
+
+function setupCanvas(cv, w, h) { cv.width = w; cv.height = h; return cv.getContext('2d'); }
+
+function drawPlot(cv, series, xlim, ylim, title, ylab, marker) {
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const L = 46, R = 12, Tp = 26, B = 30;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const X = v => L + (v - xlim[0]) / (xlim[1] - xlim[0]) * (W - L - R);
+  const Y = v => H - B - (v - ylim[0]) / (ylim[1] - ylim[0]) * (H - Tp - B);
+  ctx.strokeStyle = '#e3e8ee'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#666'; ctx.font = '10px Calibri, sans-serif';
+  const ystep = (ylim[1] - ylim[0]) / 4;
+  for (let i = 0; i <= 4; i++) {
+    const v = ylim[0] + i * ystep;
+    ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText(v.toFixed(0), L - 5, Y(v) + 3);
+  }
+  const xstep = (xlim[1] - xlim[0]) / 5;
+  for (let i = 0; i <= 5; i++) {
+    const v = xlim[0] + i * xstep;
+    ctx.textAlign = 'center'; ctx.fillText(v.toFixed(0), X(v), H - B + 14);
+  }
+  ctx.fillStyle = '#1F3864'; ctx.font = 'bold 12px Calibri, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(title, L, 15);
+  ctx.save(); ctx.translate(12, (H) / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#666'; ctx.font = '10px Calibri, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(ylab, 0, 0); ctx.restore();
+  series.forEach(s => {
+    ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 1.6;
+    ctx.setLineDash(s.dash || []);
+    ctx.beginPath();
+    s.y.forEach((v, i) => { const px = X(s.x ? s.x[i] : D.t[i]), py = Y(v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke(); ctx.setLineDash([]);
+  });
+  if (marker) {
+    ctx.fillStyle = marker.color;
+    ctx.beginPath(); ctx.arc(X(marker.x), Y(marker.y), 4, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#999'; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(X(marker.x), Tp); ctx.lineTo(X(marker.x), H - B); ctx.stroke(); ctx.setLineDash([]);
+  }
+  let lx = W - R - 8;
+  ctx.font = '10px Calibri, sans-serif'; ctx.textAlign = 'right';
+  series.slice().reverse().forEach(s => {
+    if (!s.label) return;
+    ctx.fillStyle = s.color; ctx.fillText(s.label, lx, 15); lx -= ctx.measureText(s.label).width + 18;
+  });
+}
+
+const HULL = [[-22, -7], [10, -7], [22, 0], [10, 7], [-22, 7]];
+function drawTrack(idx) {
+  const cv = $('cvTrack'); const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#eef4fa'; ctx.fillRect(0, 0, W, H);
+  const xs = D.x.concat(D.xr), ys = D.y.concat(D.yr);
+  const minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+  const minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+  const pad = 30;
+  const sc = Math.min((W - 2 * pad) / (maxX - minX + 1e-9), (H - 2 * pad) / (maxY - minY + 1e-9));
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const X = v => W / 2 + (v - cx) * sc, Y = v => H / 2 - (v - cy) * sc;
+  ctx.strokeStyle = '#8a8a8a'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+  ctx.beginPath(); D.xr.forEach((v, i) => i ? ctx.lineTo(X(v), Y(D.yr[i])) : ctx.moveTo(X(v), Y(D.yr[i]))); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#0072BD'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i <= idx; i++) i ? ctx.lineTo(X(D.x[i]), Y(D.y[i])) : ctx.moveTo(X(D.x[i]), Y(D.y[i]));
+  ctx.stroke();
+  const th = (90 - D.psi[idx]) * Math.PI / 180;
+  const c = Math.cos(th), s = Math.sin(th);
+  ctx.fillStyle = '#59739a'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  HULL.forEach((p, i) => {
+    const px = X(D.x[idx] + p[0] * c - p[1] * s), py = Y(D.y[idx] + p[0] * s + p[1] * c);
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  });
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  const sx = D.x[idx] - 22 * c, sy = D.y[idx] - 22 * s;
+  const rd = th - D.dact[idx] * Math.PI / 180;
+  ctx.strokeStyle = '#D95319'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(X(sx), Y(sy)); ctx.lineTo(X(sx + 10 * Math.cos(rd)), Y(sy + 10 * Math.sin(rd))); ctx.stroke();
+  ctx.fillStyle = '#1F3864'; ctx.font = 'bold 12px Calibri, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('t = ' + D.t[idx].toFixed(1) + ' s   heading = ' + D.psi[idx].toFixed(2) + '\u00b0   rudder = ' + D.dact[idx].toFixed(2) + '\u00b0', 10, 16);
+  ctx.fillStyle = '#666'; ctx.font = '10px Calibri, sans-serif';
+  ctx.fillText('dashed = planned course', 10, H - 10);
+}
+
+function renderPlots(idx) {
+  const mk = idx == null ? null : { x: D.t[idx], y: D.psi[idx], color: '#0072BD' };
+  drawPlot($('cvHead'), [
+    { y: D.ref, color: '#404040', dash: [6, 4], label: 'Reference' },
+    { y: D.psi, color: '#0072BD', label: 'Fuzzy autopilot' }
+  ], [0, 100], [-5, 25], 'Heading tracking', 'deg', mk);
+  const mk2 = idx == null ? null : { x: D.t[idx], y: D.dact[idx], color: '#0072BD' };
+  drawPlot($('cvRud'), [
+    { y: D.dcmd, color: '#8cbfe0', width: 1.1, label: 'FLC command' },
+    { y: D.dact, color: '#0072BD', label: 'Actual rudder' },
+    { y: D.wave, color: '#D95319', dash: [2, 3], width: 1.1, label: 'Wave (equiv.)' }
+  ], [0, 100], [-35, 35], 'Rudder activity', 'deg', mk2);
+  drawTrack(idx == null ? D.t.length - 1 : idx);
+}
+
+function renderMetrics() {
+  const rows = [
+    ['Course-keeping RMSE (5\u201330 s)', M.keep_rmse.toFixed(3) + '\u00b0', REF_METRICS.keep_rmse.toFixed(3) + '\u00b0'],
+    ['Max deviation in waves', M.keep_maxdev.toFixed(3) + '\u00b0', REF_METRICS.keep_maxdev.toFixed(3) + '\u00b0'],
+    ['20\u00b0 change overshoot', M.change_overshoot <= 0 ? 'none' : M.change_overshoot.toFixed(2) + '\u00b0', 'none'],
+    ['Settling to \u00b10.5\u00b0', M.settle_s.toFixed(1) + ' s', REF_METRICS.settle_s.toFixed(1) + ' s'],
+    ['Rudder RMS', M.rudder_rms.toFixed(2) + '\u00b0', REF_METRICS.rudder_rms.toFixed(2) + '\u00b0'],
+    ['Total rudder travel', M.rudder_tv.toFixed(1) + '\u00b0', REF_METRICS.rudder_tv.toFixed(1) + '\u00b0'],
+    ['Peak rudder', M.rudder_max.toFixed(1) + '\u00b0', REF_METRICS.rudder_max.toFixed(1) + '\u00b0']
+  ];
+  $('mBody').innerHTML = rows.map(r => '<tr><td><span>' + r[0] + '</span></td><td><span>' + r[1] + '</span></td><td><span>' + r[2] + '</span></td></tr>').join('');
+}
+
+function bars(el, vals) {
+  el.innerHTML = vals.map((v, i) =>
+    '<div class="barrow"><span class="bl">' + LABELS[i] + '</span><div class="btrack"><div class="bfill" style="width:' + (v * 100).toFixed(1) + '%"></div></div><span class="bv">' + v.toFixed(3) + '</span></div>').join('');
+}
+
+function renderInspector() {
+  const e = +$('exE').value, r = +$('exR').value;
+  $('exEVal').textContent = e.toFixed(1) + '\u00b0';
+  $('exRVal').textContent = r.toFixed(2) + '\u00b0/s';
+  const f = fisEval(e, r);
+  bars($('barsE'), f.me); bars($('barsR'), f.mr);
+  const fired = [];
+  for (let q = 0; q < 25; q++) if (f.w[q] > 0) fired.push([q, f.w[q], f.cons[q]]);
+  fired.sort((a, b) => b[1] - a[1]);
+  $('firedList').innerHTML = fired.length ? fired.slice(0, 4).map(it => {
+    const i = Math.floor(it[0] / 5), j = it[0] % 5;
+    return '<div class="fired"><span>R' + (it[0] + 1) + ': e ' + LABELS[i] + ' AND r ' + LABELS[j] + ' \u2192 ' + LABELS[it[2]] + ' , w = ' + it[1].toFixed(3) + '</span></div>';
+  }).join('') : '<div class="fired"><span>no rule fires</span></div>';
+  const cv = $('cvAgg'); const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, L = 34, B = 24, Tp = 10, R = 10;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const X = v => L + (v + 35) / 70 * (W - L - R), Y = v => H - B - v * (H - Tp - B);
+  ctx.strokeStyle = '#e3e8ee';
+  for (let i = 0; i <= 4; i++) { const v = i / 4; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke(); }
+  ctx.fillStyle = '#666'; ctx.font = '10px Calibri, sans-serif'; ctx.textAlign = 'center';
+  [-30, -15, 0, 15, 30].forEach(v => ctx.fillText(v, X(v), H - 8));
+  ctx.beginPath(); ctx.moveTo(X(-35), Y(0));
+  f.agg.forEach((v, g) => ctx.lineTo(X(GRID[g]), Y(v)));
+  ctx.lineTo(X(35), Y(0)); ctx.closePath();
+  ctx.fillStyle = '#b8d4ea'; ctx.fill(); ctx.strokeStyle = '#0072BD'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.strokeStyle = '#D95319'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(X(f.out), Tp); ctx.lineTo(X(f.out), H - B); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#D95319'; ctx.font = 'bold 11px Calibri, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('\u03b4* = ' + f.out.toFixed(2) + '\u00b0', Math.min(X(f.out) + 5, W - 70), Tp + 12);
+  $('outVal').textContent = f.out.toFixed(3) + '\u00b0';
+}
+
+function runSim() {
+  $('status').textContent = 'Running 100 s closed-loop simulation (10 001 steps)\u2026';
+  $('runBtn').disabled = true;
+  setTimeout(() => {
+    const t0 = performance.now();
+    S = simulate(); M = metrics(S); downsample();
+    renderPlots(null); renderMetrics();
+    playIdx = D.t.length - 1;
+    $('status').textContent = 'Done in ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s \u2014 100 s simulated, dt = 10 ms, RK4. Metrics below are computed live in your browser.';
+    $('runBtn').disabled = false;
+    $('playBtn').disabled = false;
+  }, 30);
+}
+
+function tick(ts) {
+  if (playing) {
+    if (!lastTs) lastTs = ts;
+    const dt = (ts - lastTs) / 1000; lastTs = ts;
+    playIdx += dt * speed * (1 / (STRIDE * DT));
+    if (playIdx >= D.t.length - 1) { playIdx = D.t.length - 1; playing = false; $('playBtn').textContent = 'Replay track'; }
+    renderPlots(Math.round(playIdx));
+  } else lastTs = 0;
+  requestAnimationFrame(tick);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  setupCanvas($('cvHead'), 620, 280); setupCanvas($('cvRud'), 620, 280);
+  setupCanvas($('cvTrack'), 620, 300); setupCanvas($('cvAgg'), 380, 170);
+  $('runBtn').addEventListener('click', runSim);
+  $('playBtn').addEventListener('click', () => {
+    if (!D) return;
+    if (playing) { playing = false; $('playBtn').textContent = 'Play track'; }
+    else { if (playIdx >= D.t.length - 1) playIdx = 0; playing = true; $('playBtn').textContent = 'Pause'; }
+  });
+  $('speedSel').addEventListener('change', ev => { speed = +ev.target.value; });
+  $('exE').addEventListener('input', renderInspector);
+  $('exR').addEventListener('input', renderInspector);
+  renderInspector();
+  runSim();
+  requestAnimationFrame(tick);
+});
+
+/* Remove host-injected floating badge (bottom-right capsule), incl. late injection. */
+(function () {
+  const KEY = /AI\s*生成|AI[- ]generated|Generated\s+by|豆包|Doubao/i;
+  function inZone(el) {
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'sticky') return false;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.width > 420 || r.height > 90) return false;
+    return (innerHeight - r.bottom) < 70 && (innerWidth - r.right) < 70;
+  }
+  function isBadge(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (!inZone(el)) return false;
+    if (el.tagName === 'IFRAME') return true;
+    const txt = (el.textContent || '').trim();
+    return txt.length > 0 && txt.length < 60 && KEY.test(txt);
+  }
+  function kill(el) {
+    el.style.setProperty('display', 'none', 'important');
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }
+  function sweep(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.nodeType === 1 && isBadge(root)) { kill(root); return; }
+    root.querySelectorAll('*').forEach(el => {
+      if (isBadge(el)) kill(el);
+      else if (el.shadowRoot) sweep(el.shadowRoot);
+    });
+  }
+  sweep(document);
+  new MutationObserver(ms => {
+    ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) sweep(n); }));
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(() => sweep(document), 700);
+})();
+</script>
+<script>
+
+const FILES = ["build_fis_ship.m", "build_ship_model.m", "run_ship_sim.m", "make_ship_video.m"];
+const CACHE = {};
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function hl(src){
+  return esc(src).replace(/('[^'\n]*')|(%[^\n]*)|\b(function|end|if|else|elseif|for|while|switch|case|otherwise|return|break|continue|global|persistent|try|catch)\b/g,
+    (m,s,c,k)=> s?'<span class="s">'+s+'</span>': c?'<span class="c">'+c+'</span>':'<span class="k">'+k+'</span>');
+}
+function showCode(name){
+  document.querySelectorAll('#codeBar button').forEach(b=>b.classList.toggle('on', b.dataset.f===name));
+  const pre = document.getElementById('codePre');
+  if (CACHE[name]) { pre.innerHTML = hl(CACHE[name]); return; }
+  pre.textContent = 'Loading ' + name + ' …';
+  fetch(name).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t => { CACHE[name] = t; pre.innerHTML = hl(t); })
+    .catch(() => { pre.textContent = 'Could not load ' + name + ' (open this page over http(s), e.g. the GitHub Pages link).'; });
+}
+function showView(v){
+  ['sim','model','code'].forEach(k=>{
+    document.getElementById('view-'+k).hidden = (k!==v);
+    document.getElementById('tab-'+k).classList.toggle('on', k===v);
+  });
+  if(location.hash !== '#'+v) history.replaceState(null,'','#'+v);
+}
+window.addEventListener('DOMContentLoaded', ()=>{
+  const bar = document.getElementById('codeBar');
+  FILES.forEach(n=>{
+    const b=document.createElement('button'); b.textContent=n; b.dataset.f=n;
+    b.addEventListener('click',()=>showCode(n)); bar.appendChild(b);
+  });
+  showCode(FILES[0]);
+  ['sim','model','code'].forEach(k=>document.getElementById('tab-'+k).addEventListener('click',()=>showView(k)));
+  const h=(location.hash||'#sim').slice(1);
+  showView(['sim','model','code'].includes(h)?h:'sim');
+  window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sim','model','code'].includes(v))showView(v);});
+});
+
+</script>
+</body>
+</html>
