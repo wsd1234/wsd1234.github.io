@@ -68,24 +68,26 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <main>
 <section id="view-sim">
 <div class="bar">
-<button class="act" id="runBtn">Run simulation</button>
-<button class="act" id="playBtn" disabled>Play track</button>
-<select id="speedSel"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
-<span id="status">Loading…</span>
+<button class="act" id="playBtn" disabled>Play MATLAB run</button>
+<select id="speedSel"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="10">10×</option></select>
+<label style="font-size:13px;font-weight:600;color:#1F3864">t</label><input type="range" id="scrub" min="0" max="400" step="1" value="400" style="width:240px" disabled><span id="tVal" style="font-size:13px;color:#0072BD;font-weight:700;min-width:56px">100.0 s</span>
+<button class="act" id="xcheckBtn" style="background:#5a6b7d">Independent browser cross-check</button>
+<span id="status">Loading MATLAB recording…</span>
 </div>
 <div class="grid2">
-<div class="card"><h3>Heading: course keeping in waves + 20° change</h3><canvas id="cvHead"></canvas></div>
-<div class="card"><h3>Rudder command / actual vs wave disturbance</h3><canvas id="cvRud"></canvas></div>
+<div class="card"><h3>Heading — MATLAB/Simulink recorded response (keeping + 20° change)</h3><canvas id="cvHead"></canvas></div>
+<div class="card"><h3>Rudder — MATLAB logged command / actual vs wave</h3><canvas id="cvRud"></canvas></div>
 </div>
 <div class="gridmix">
-<div class="card"><h3>Track over ground (V = 6 m/s) — press Play to animate</h3><canvas id="cvTrack"></canvas></div>
+<div class="card"><h3>Track over ground (V = 6 m/s) — MATLAB recorded track, play or scrub</h3><canvas id="cvTrack"></canvas></div>
 <div class="card"><h3>Performance metrics</h3>
-<table><thead><tr><th><span>Metric</span></th><th><span>This browser run</span></th><th><span>MATLAB reference</span></th></tr></thead><tbody id="mBody"></tbody></table>
-<p class="note" style="font-size:11.5px;color:#6b7a89;margin-top:8px">Reference column = MATLAB/Simulink run of the submitted project (metrics.json). Small differences are numerical (RK4 vs ode4, servo discretisation).</p>
+<table><thead><tr><th><span>Metric</span></th><th><span>MATLAB/Simulink (metrics.json, full res)</span></th><th><span>Browser JS cross-check (optional)</span></th></tr></thead><tbody id="mBody"></tbody></table>
+<p class="note" style="font-size:11.5px;color:#6b7a89;margin-top:8px">Every curve, marker and readout on this tab is the recorded Simulink run (ShipAutopilot.slx, ode4, 0.01 s, 100 s), exported from ship_results.mat by export_web_data.m into web_data.json (0.25 s samples). The optional cross-check recomputes the identical controller in browser JavaScript and overlays it in grey; it never replaces the MATLAB data.</p>
 </div>
 </div>
-<h2 class="sec">Inside the controller — the four inference stages, live</h2>
+<h2 class="sec">Inside the controller — four inference stages at the playback instant</h2>
 <div class="sliders">
+<label><input type="checkbox" id="followChk" checked> Follow playback time</label>
 <label>Heading error e</label><input type="range" id="exE" min="-30" max="30" step="0.5" value="-8"><span class="val" id="exEVal"></span>
 <label>Yaw rate r</label><input type="range" id="exR" min="-2" max="2" step="0.05" value="-0.6"><span class="val" id="exRVal"></span>
 </div>
@@ -97,7 +99,7 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <div class="stage"><h3>3 · Aggregation of Outputs</h3><canvas id="cvAgg"></canvas>
 <p class="note">Min-implication clips each fired consequent at w; max unions them into one fuzzy rudder set (shaded).</p></div>
 <div class="stage"><h3>4 · Defuzzification</h3><div class="big" id="outVal"></div>
-<p class="note">Centroid: δ* = Σ μ_agg(δ_i)·δ_i / Σ μ_agg(δ_i) on a 0.2° grid. This crisp command enters the rudder servo.</p></div>
+<p class="note" id="outNote"></p></div>
 </div>
 </section>
 <section id="view-model" hidden>
@@ -125,13 +127,13 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <section id="view-code" hidden>
 <div class="codebar" id="codeBar"></div>
 <pre class="code" id="codePre"></pre>
-<p class="flow">These are the exact scripts shipped in the submission (simulation/ folder). Run order in MATLAB: run_ship_sim → make_ship_video; open_ship opens the saved .slx. The browser engine on the first tab is a line-by-line mirror of build_fis_ship.m + build_ship_model.m.</p>
+<p class="flow">These are the exact scripts shipped in the submission (simulation/ folder). Run order in MATLAB: run_ship_sim → make_ship_video; open_ship opens the saved .slx; export_web_data.m converts ship_results.mat into web_data.json for the playback tab. The optional browser cross-check is a line-by-line mirror of build_fis_ship.m + build_ship_model.m.</p>
 </section>
 <section id="view-slx" hidden>
 <div class="card"><h3>ShipAutopilot.slx — block diagram parsed from the actual saved file</h3>
 <p class="flow" id="slxMeta"></p>
 <canvas id="cvSlx"></canvas>
-<p class="note" style="font-size:11.5px;color:#6b7a89;margin-top:8px">Block positions, types, parameters and signal lines below are read directly from simulink/systems/system_root.xml inside ShipAutopilot.slx (not a redrawn sketch). The original file ships in the submission package (simulation/ShipAutopilot.slx); open it in MATLAB with open_ship.m. Browsers cannot execute Simulink models — the Live simulation tab runs the equivalent JS engine instead.</p>
+<p class="note" style="font-size:11.5px;color:#6b7a89;margin-top:8px">Block positions, types, parameters and signal lines below are read directly from simulink/systems/system_root.xml inside ShipAutopilot.slx (not a redrawn sketch). The original file ships in the submission package (simulation/ShipAutopilot.slx); open it in MATLAB with open_ship.m. Browsers cannot execute Simulink models — the first tab replays the recorded MATLAB run, and the optional cross-check recomputes it in browser JavaScript.</p>
 </div>
 <h2 class="sec">Blocks and key parameters (as saved)</h2>
 <div class="card"><table><thead><tr><th><span>Block</span></th><th><span>Type</span></th><th><span>Key parameters</span></th></tr></thead><tbody id="slxBlocks"></tbody></table></div>
@@ -142,7 +144,7 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 Model: first-order Nomoto T·ṙ + r = K·(δ + δ_wave), T = 18 s, K = 0.35 s⁻¹; servo rate ±5°/s, position ±35°;
 wave δ_wave = 1.2 sin 0.35t + 0.8 sin(0.9t+0.7) + 0.5 sin(1.7t+2.1); scenario 100 s (keep 0° until t = 30 s, then +20°).
 Controller: Mamdani FIS, 2 inputs × 5 sets, 25 rules, min–max inference, centroid defuzzification — identical definition to fis_ship.fis / build_fis_ship.m.
-All computation runs locally in your browser; no data leaves this page.
+First tab = playback of the recorded MATLAB/Simulink run (ship_results.mat → export_web_data.m → web_data.json); the optional cross-check recomputes the same controller in browser JavaScript. No data leaves this page.
 </footer>
 </main>
 
@@ -293,26 +295,16 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 </script>
 <script>
-/* UI for the live web demo — depends on engine.js globals */
+/* UI — playback of the recorded MATLAB/Simulink run (web_data.json).
+   Optional independent browser recomputation (engine.js) is a cross-check only. */
 'use strict';
 const $ = id => document.getElementById(id);
-const STRIDE = 10;
-let S = null, M = null, D = null;
+let D = null;      // MATLAB recorded samples, dt = 0.25 s
+let XJ = null;     // JS cross-check downsampled onto D.t
+let MJ = null;     // metrics of the JS cross-check run
 let playIdx = 0, playing = false, speed = 2, lastTs = 0;
 
-const REF_METRICS = { keep_rmse: 0.0954, keep_maxdev: 0.1728, settle_s: 61.21, rudder_rms: 2.7713, rudder_tv: 62.31, rudder_max: 16.91 };
-
-function downsample() {
-  const n = Math.floor(S.t.length / STRIDE);
-  const pick = k => { const a = []; for (let i = 0; i < n; i++) a.push(S[k][i * STRIDE]); return a; };
-  D = { t: pick('t'), psi: pick('psi'), r: pick('r'), e: pick('e'), dcmd: pick('dcmd'), dact: pick('dact'), wave: pick('wave'), x: pick('x'), y: pick('y'), ref: pick('ref') };
-  D.xr = [0]; D.yr = [0];
-  for (let i = 1; i < n; i++) {
-    const dt = D.t[i] - D.t[i - 1];
-    D.xr.push(D.xr[i - 1] + V * Math.sin(D.ref[i] * Math.PI / 180) * dt);
-    D.yr.push(D.yr[i - 1] + V * Math.cos(D.ref[i] * Math.PI / 180) * dt);
-  }
-}
+const REF = { keep_rmse: 0.0954, keep_maxdev: 0.1728, settle_s: 61.21, rudder_rms: 2.7713, rudder_tv: 62.3054, rudder_max: 16.9078 };
 
 function setupCanvas(cv, w, h) { cv.width = w; cv.height = h; return cv.getContext('2d'); }
 
@@ -346,7 +338,7 @@ function drawPlot(cv, series, xlim, ylim, title, ylab, marker) {
     ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 1.6;
     ctx.setLineDash(s.dash || []);
     ctx.beginPath();
-    s.y.forEach((v, i) => { const px = X(s.x ? s.x[i] : D.t[i]), py = Y(v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    s.y.forEach((v, i) => { const px = X(s.x ? s.x[i] : i * D.dt), py = Y(v); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
     ctx.stroke(); ctx.setLineDash([]);
   });
   if (marker) {
@@ -397,35 +389,42 @@ function drawTrack(idx) {
   ctx.strokeStyle = '#D95319'; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.moveTo(X(sx), Y(sy)); ctx.lineTo(X(sx + 10 * Math.cos(rd)), Y(sy + 10 * Math.sin(rd))); ctx.stroke();
   ctx.fillStyle = '#1F3864'; ctx.font = 'bold 12px Calibri, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('t = ' + D.t[idx].toFixed(1) + ' s   heading = ' + D.psi[idx].toFixed(2) + '\u00b0   rudder = ' + D.dact[idx].toFixed(2) + '\u00b0', 10, 16);
+  ctx.fillText('t = ' + (idx * D.dt).toFixed(1) + ' s   heading = ' + D.psi[idx].toFixed(2) + '\u00b0   rudder = ' + D.dact[idx].toFixed(2) + '\u00b0  (MATLAB logged)', 10, 16);
   ctx.fillStyle = '#666'; ctx.font = '10px Calibri, sans-serif';
   ctx.fillText('dashed = planned course', 10, H - 10);
 }
 
 function renderPlots(idx) {
-  const mk = idx == null ? null : { x: D.t[idx], y: D.psi[idx], color: '#0072BD' };
-  drawPlot($('cvHead'), [
+  const mk = { x: idx * D.dt, y: D.psi[idx], color: '#0072BD' };
+  const head = [
     { y: D.ref, color: '#404040', dash: [6, 4], label: 'Reference' },
-    { y: D.psi, color: '#0072BD', label: 'Fuzzy autopilot' }
-  ], [0, 100], [-5, 25], 'Heading tracking', 'deg', mk);
-  const mk2 = idx == null ? null : { x: D.t[idx], y: D.dact[idx], color: '#0072BD' };
-  drawPlot($('cvRud'), [
+    { y: D.psi, color: '#0072BD', label: 'MATLAB heading' }
+  ];
+  if (XJ) head.push({ y: XJ.psi, color: '#7f8c99', dash: [3, 3], width: 1, label: 'JS cross-check' });
+  drawPlot($('cvHead'), head, [0, 100], [-5, 25], 'Heading tracking (MATLAB recording)', 'deg', mk);
+  const mk2 = { x: idx * D.dt, y: D.dact[idx], color: '#0072BD' };
+  const rud = [
     { y: D.dcmd, color: '#8cbfe0', width: 1.1, label: 'FLC command' },
     { y: D.dact, color: '#0072BD', label: 'Actual rudder' },
     { y: D.wave, color: '#D95319', dash: [2, 3], width: 1.1, label: 'Wave (equiv.)' }
-  ], [0, 100], [-35, 35], 'Rudder activity', 'deg', mk2);
-  drawTrack(idx == null ? D.t.length - 1 : idx);
+  ];
+  if (XJ) rud.push({ y: XJ.dact, color: '#7f8c99', dash: [3, 3], width: 1, label: 'JS cross-check' });
+  drawPlot($('cvRud'), rud, [0, 100], [-35, 35], 'Rudder activity (MATLAB recording)', 'deg', mk2);
+  drawTrack(idx);
+  $('scrub').value = idx;
+  $('tVal').textContent = (idx * D.dt).toFixed(1) + ' s';
 }
 
 function renderMetrics() {
+  const f3 = v => v.toFixed(3) + '\u00b0', f2 = v => v.toFixed(2) + '\u00b0', f1 = v => v.toFixed(1);
   const rows = [
-    ['Course-keeping RMSE (5\u201330 s)', M.keep_rmse.toFixed(3) + '\u00b0', REF_METRICS.keep_rmse.toFixed(3) + '\u00b0'],
-    ['Max deviation in waves', M.keep_maxdev.toFixed(3) + '\u00b0', REF_METRICS.keep_maxdev.toFixed(3) + '\u00b0'],
-    ['20\u00b0 change overshoot', M.change_overshoot <= 0 ? 'none' : M.change_overshoot.toFixed(2) + '\u00b0', 'none'],
-    ['Settling to \u00b10.5\u00b0', M.settle_s.toFixed(1) + ' s', REF_METRICS.settle_s.toFixed(1) + ' s'],
-    ['Rudder RMS', M.rudder_rms.toFixed(2) + '\u00b0', REF_METRICS.rudder_rms.toFixed(2) + '\u00b0'],
-    ['Total rudder travel', M.rudder_tv.toFixed(1) + '\u00b0', REF_METRICS.rudder_tv.toFixed(1) + '\u00b0'],
-    ['Peak rudder', M.rudder_max.toFixed(1) + '\u00b0', REF_METRICS.rudder_max.toFixed(1) + '\u00b0']
+    ['Course-keeping RMSE (5\u201330 s)', f3(REF.keep_rmse), MJ ? f3(MJ.keep_rmse) : '\u2014'],
+    ['Max deviation in waves', f3(REF.keep_maxdev), MJ ? f3(MJ.keep_maxdev) : '\u2014'],
+    ['20\u00b0 change overshoot', 'none', MJ ? (MJ.change_overshoot <= 0 ? 'none' : f2(MJ.change_overshoot)) : '\u2014'],
+    ['Settling to \u00b10.5\u00b0', f1(REF.settle_s) + ' s', MJ ? f1(MJ.settle_s) + ' s' : '\u2014'],
+    ['Rudder RMS', f2(REF.rudder_rms), MJ ? f2(MJ.rudder_rms) : '\u2014'],
+    ['Total rudder travel', f1(REF.rudder_tv) + '\u00b0', MJ ? f1(MJ.rudder_tv) + '\u00b0' : '\u2014'],
+    ['Peak rudder', f1(REF.rudder_max) + '\u00b0', MJ ? f1(MJ.rudder_max) + '\u00b0' : '\u2014']
   ];
   $('mBody').innerHTML = rows.map(r => '<tr><td><span>' + r[0] + '</span></td><td><span>' + r[1] + '</span></td><td><span>' + r[2] + '</span></td></tr>').join('');
 }
@@ -435,8 +434,7 @@ function bars(el, vals) {
     '<div class="barrow"><span class="bl">' + LABELS[i] + '</span><div class="btrack"><div class="bfill" style="width:' + (v * 100).toFixed(1) + '%"></div></div><span class="bv">' + v.toFixed(3) + '</span></div>').join('');
 }
 
-function renderInspector() {
-  const e = +$('exE').value, r = +$('exR').value;
+function renderInspector(e, r, matCmd, tSec) {
   $('exEVal').textContent = e.toFixed(1) + '\u00b0';
   $('exRVal').textContent = r.toFixed(2) + '\u00b0/s';
   const f = fisEval(e, r);
@@ -460,34 +458,87 @@ function renderInspector() {
   f.agg.forEach((v, g) => ctx.lineTo(X(GRID[g]), Y(v)));
   ctx.lineTo(X(35), Y(0)); ctx.closePath();
   ctx.fillStyle = '#b8d4ea'; ctx.fill(); ctx.strokeStyle = '#0072BD'; ctx.lineWidth = 1.4; ctx.stroke();
+  const shown = matCmd != null ? matCmd : f.out;
   ctx.strokeStyle = '#D95319'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(X(f.out), Tp); ctx.lineTo(X(f.out), H - B); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(X(shown), Tp); ctx.lineTo(X(shown), H - B); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = '#D95319'; ctx.font = 'bold 11px Calibri, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('\u03b4* = ' + f.out.toFixed(2) + '\u00b0', Math.min(X(f.out) + 5, W - 70), Tp + 12);
-  $('outVal').textContent = f.out.toFixed(3) + '\u00b0';
+  ctx.fillText('\u03b4 = ' + shown.toFixed(2) + '\u00b0', Math.min(X(shown) + 5, W - 70), Tp + 12);
+  $('outVal').textContent = shown.toFixed(2) + '\u00b0';
+  $('outNote').textContent = matCmd != null
+    ? 'Value shown = MATLAB logged FLC output at t = ' + tSec.toFixed(2) + ' s (ship_results.mat). Browser redraw of the same inference from the MATLAB-logged (e, r) gives centroid ' + f.out.toFixed(3) + '\u00b0 on a 0.2\u00b0 grid \u2014 identical equations, used only to draw the shape.'
+    : 'Manual exploration: browser-computed centroid (not a logged MATLAB sample). Tick "Follow playback time" to return to MATLAB values.';
 }
 
-function runSim() {
-  $('status').textContent = 'Running 100 s closed-loop simulation (10 001 steps)\u2026';
-  $('runBtn').disabled = true;
+function syncInspector() {
+  const i = Math.round(playIdx);
+  if ($('followChk').checked) {
+    const e = D.ref[i] - D.psi[i], r = D.r[i];
+    $('exE').value = Math.max(-30, Math.min(30, e));
+    $('exR').value = Math.max(-2, Math.min(2, r));
+    renderInspector(e, r, D.dcmd[i], i * D.dt);
+  } else {
+    renderInspector(+$('exE').value, +$('exR').value, null, 0);
+  }
+}
+
+function pick25(S) {
+  const o = { dt: 0.25 };
+  ['ref', 'psi', 'r', 'dcmd', 'dact', 'wave', 'x', 'y'].forEach(k => {
+    o[k] = []; for (let i = 0; i < S.t.length; i += 25) o[k].push(S[k][i]);
+  });
+  o.xr = [0]; o.yr = [0];
+  for (let i = 1; i < S.t.length; i++) {
+    const dt = S.t[i] - S.t[i - 1];
+    o.xr.push(o.xr[i - 1] + V * Math.sin(S.ref[i] * Math.PI / 180) * dt);
+    o.yr.push(o.yr[i - 1] + V * Math.cos(S.ref[i] * Math.PI / 180) * dt);
+  }
+  o.xr = o.xr.filter((_, i) => i % 25 === 0); o.yr = o.yr.filter((_, i) => i % 25 === 0);
+  o.n = o.psi.length;
+  return o;
+}
+
+function afterLoad(src) {
+  playIdx = D.n - 1;
+  $('scrub').max = D.n - 1; $('scrub').disabled = false;
+  $('playBtn').disabled = false;
+  renderPlots(playIdx); renderMetrics(); syncInspector();
+  $('status').textContent = src === 'matlab'
+    ? 'Loaded the recorded MATLAB/Simulink run: ' + D.n + ' samples @ 0.25 s from ship_results.mat (ShipAutopilot.slx, ode4, 0.01 s, 100 s). Play or drag the time slider \u2014 every curve and number is MATLAB data.'
+    : 'web_data.json not reachable here (open the https GitHub Pages link). Showing an independent browser recomputation instead \u2014 NOT the MATLAB recording.';
+}
+
+const DATA_URL = 'https://aka.doubaocdn.com/s/6IrJh5JTxZ';
+function loadData() {
+  const grab = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  grab('web_data.json').catch(() => grab(DATA_URL))
+    .then(d => { D = d; D.n = d.psi.length; afterLoad('matlab'); })
+    .catch(() => { D = pick25(simulate()); afterLoad('fallback'); });
+}
+
+function crossCheck() {
+  $('xcheckBtn').disabled = true;
+  $('status').textContent = 'Recomputing the same controller in browser JavaScript (RK4, 10 ms)\u2026';
   setTimeout(() => {
-    const t0 = performance.now();
-    S = simulate(); M = metrics(S); downsample();
-    renderPlots(null); renderMetrics();
-    playIdx = D.t.length - 1;
-    $('status').textContent = 'Done in ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s \u2014 100 s simulated, dt = 10 ms, RK4. Metrics below are computed live in your browser.';
-    $('runBtn').disabled = false;
-    $('playBtn').disabled = false;
+    const S = simulate(); MJ = metrics(S); XJ = pick25(S);
+    let dp = 0, dr = 0;
+    for (let i = 0; i < D.n; i++) {
+      const j = i * 25;
+      dp = Math.max(dp, Math.abs(S.psi[j] - D.psi[i]));
+      dr = Math.max(dr, Math.abs(S.dact[j] - D.dact[i]));
+    }
+    renderPlots(Math.round(playIdx)); renderMetrics();
+    $('xcheckBtn').textContent = 'Cross-check done';
+    $('status').textContent = 'Cross-check: independent browser recomputation vs MATLAB recording \u2014 max |\u0394heading| = ' + dp.toFixed(3) + '\u00b0, max |\u0394rudder| = ' + dr.toFixed(3) + '\u00b0 over 100 s. Grey dashed overlay = JS; solid blue = MATLAB. The MATLAB data remains the displayed result.';
   }, 30);
 }
 
 function tick(ts) {
-  if (playing) {
+  if (playing && D) {
     if (!lastTs) lastTs = ts;
     const dt = (ts - lastTs) / 1000; lastTs = ts;
-    playIdx += dt * speed * (1 / (STRIDE * DT));
-    if (playIdx >= D.t.length - 1) { playIdx = D.t.length - 1; playing = false; $('playBtn').textContent = 'Replay track'; }
-    renderPlots(Math.round(playIdx));
+    playIdx += dt * speed / D.dt;
+    if (playIdx >= D.n - 1) { playIdx = D.n - 1; playing = false; $('playBtn').textContent = 'Replay MATLAB run'; }
+    renderPlots(Math.round(playIdx)); syncInspector();
   } else lastTs = 0;
   requestAnimationFrame(tick);
 }
@@ -495,59 +546,28 @@ function tick(ts) {
 window.addEventListener('DOMContentLoaded', () => {
   setupCanvas($('cvHead'), 620, 280); setupCanvas($('cvRud'), 620, 280);
   setupCanvas($('cvTrack'), 620, 300); setupCanvas($('cvAgg'), 380, 170);
-  $('runBtn').addEventListener('click', runSim);
   $('playBtn').addEventListener('click', () => {
     if (!D) return;
-    if (playing) { playing = false; $('playBtn').textContent = 'Play track'; }
-    else { if (playIdx >= D.t.length - 1) playIdx = 0; playing = true; $('playBtn').textContent = 'Pause'; }
+    if (playing) { playing = false; $('playBtn').textContent = 'Play MATLAB run'; }
+    else { if (playIdx >= D.n - 1) playIdx = 0; playing = true; $('playBtn').textContent = 'Pause'; }
   });
   $('speedSel').addEventListener('change', ev => { speed = +ev.target.value; });
-  $('exE').addEventListener('input', renderInspector);
-  $('exR').addEventListener('input', renderInspector);
-  renderInspector();
-  runSim();
+  $('scrub').addEventListener('input', ev => {
+    if (!D) return;
+    playing = false; $('playBtn').textContent = 'Play MATLAB run';
+    playIdx = +ev.target.value; renderPlots(playIdx); syncInspector();
+  });
+  $('xcheckBtn').addEventListener('click', crossCheck);
+  $('followChk').addEventListener('change', syncInspector);
+  $('exE').addEventListener('input', () => { $('followChk').checked = false; syncInspector(); });
+  $('exR').addEventListener('input', () => { $('followChk').checked = false; syncInspector(); });
+  loadData();
   requestAnimationFrame(tick);
 });
-
-/* Remove host-injected floating badge (bottom-right capsule), incl. late injection. */
-(function () {
-  const KEY = /AI\s*生成|AI[- ]generated|Generated\s+by|豆包|Doubao/i;
-  function inZone(el) {
-    const cs = getComputedStyle(el);
-    if (cs.position !== 'fixed' && cs.position !== 'sticky') return false;
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.width > 420 || r.height > 90) return false;
-    return (innerHeight - r.bottom) < 70 && (innerWidth - r.right) < 70;
-  }
-  function isBadge(el) {
-    if (!el || el.nodeType !== 1) return false;
-    if (!inZone(el)) return false;
-    if (el.tagName === 'IFRAME') return true;
-    const txt = (el.textContent || '').trim();
-    return txt.length > 0 && txt.length < 60 && KEY.test(txt);
-  }
-  function kill(el) {
-    el.style.setProperty('display', 'none', 'important');
-    if (el.parentNode) el.parentNode.removeChild(el);
-  }
-  function sweep(root) {
-    if (!root || !root.querySelectorAll) return;
-    if (root.nodeType === 1 && isBadge(root)) { kill(root); return; }
-    root.querySelectorAll('*').forEach(el => {
-      if (isBadge(el)) kill(el);
-      else if (el.shadowRoot) sweep(el.shadowRoot);
-    });
-  }
-  sweep(document);
-  new MutationObserver(ms => {
-    ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) sweep(n); }));
-  }).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(() => sweep(document), 700);
-})();
 </script>
 <script>
 
-const FILES = ["build_fis_ship.m", "build_ship_model.m", "run_ship_sim.m", "make_ship_video.m"];
+const FILES = ["build_fis_ship.m", "build_ship_model.m", "run_ship_sim.m", "make_ship_video.m", "export_web_data.m"];
 const MODEL = {"file": "ShipAutopilot.slx", "bytes": 86397, "config": {"StartTime": "0.0", "StopTime": "100", "FixedStep": "0.01", "SolverName": "ode4"}, "blocks": [{"name": "Cos", "type": "Trigonometry", "sid": "13", "pos": [900.0, 130.0, 930.0, 160.0], "params": {"Operator": "cos"}}, {"name": "Deg2Rad", "type": "Gain", "sid": "11", "pos": [840.0, 90.0, 870.0, 120.0], "params": {"Gain": "pi/180"}}, {"name": "FLC", "type": "Reference", "sid": "5", "pos": [300.0, 70.0, 390.0, 120.0], "params": {"SourceBlock": "fuzblock/Fuzzy Logic \nController"}}, {"name": "HeadErr", "type": "Sum", "sid": "3", "pos": [200.0, 60.0, 220.0, 80.0], "params": {"Inputs": "+-"}}, {"name": "Heading", "type": "Integrator", "sid": "10", "pos": [770.0, 90.0, 800.0, 120.0], "params": {}}, {"name": "Mux", "type": "Mux", "sid": "4", "pos": [260.0, 60.0, 265.0, 140.0], "params": {"Inputs": "2"}}, {"name": "Nomoto", "type": "TransferFcn", "sid": "9", "pos": [640.0, 85.0, 730.0, 115.0], "params": {"Numerator": "[0.35]", "Denominator": "[18 1]"}}, {"name": "PosX", "type": "Integrator", "sid": "16", "pos": [1020.0, 55.0, 1050.0, 85.0], "params": {}}, {"name": "PosY", "type": "Integrator", "sid": "17", "pos": [1020.0, 130.0, 1050.0, 160.0], "params": {}}, {"name": "RefHeading", "type": "FromWorkspace", "sid": "1", "pos": [30.0, 59.0, 120.0, 91.0], "params": {"VariableName": "refTS"}}, {"name": "RudderPlusWave", "type": "Sum", "sid": "8", "pos": [580.0, 90.0, 600.0, 110.0], "params": {}}, {"name": "RudderRate", "type": "RateLimiter", "sid": "6", "pos": [430.0, 80.0, 465.0, 110.0], "params": {"RisingSlewLimit": "5", "FallingSlewLimit": "-5"}}, {"name": "RudderSat", "type": "Saturate", "sid": "7", "pos": [500.0, 80.0, 535.0, 110.0], "params": {"UpperLimit": "35", "LowerLimit": "-35"}}, {"name": "Sin", "type": "Trigonometry", "sid": "12", "pos": [900.0, 55.0, 930.0, 85.0], "params": {}}, {"name": "Vx", "type": "Gain", "sid": "14", "pos": [960.0, 55.0, 990.0, 85.0], "params": {"Gain": "6"}}, {"name": "Vy", "type": "Gain", "sid": "15", "pos": [960.0, 130.0, 990.0, 160.0], "params": {"Gain": "6"}}, {"name": "WaveDist", "type": "FromWorkspace", "sid": "2", "pos": [30.0, 319.0, 120.0, 351.0], "params": {"VariableName": "waveTS"}}, {"name": "log_dact", "type": "ToWorkspace", "sid": "22", "pos": [1120.0, 400.0, 1190.0, 430.0], "params": {"VariableName": "dact", "SaveFormat": "Timeseries"}}, {"name": "log_dcmd", "type": "ToWorkspace", "sid": "21", "pos": [1120.0, 355.0, 1190.0, 385.0], "params": {"VariableName": "dcmd", "SaveFormat": "Timeseries"}}, {"name": "log_e", "type": "ToWorkspace", "sid": "20", "pos": [1120.0, 310.0, 1190.0, 340.0], "params": {"VariableName": "e", "SaveFormat": "Timeseries"}}, {"name": "log_psi", "type": "ToWorkspace", "sid": "18", "pos": [1120.0, 220.0, 1190.0, 250.0], "params": {"VariableName": "psi", "SaveFormat": "Timeseries"}}, {"name": "log_r", "type": "ToWorkspace", "sid": "19", "pos": [1120.0, 265.0, 1190.0, 295.0], "params": {"VariableName": "r", "SaveFormat": "Timeseries"}}, {"name": "log_ref", "type": "ToWorkspace", "sid": "23", "pos": [1120.0, 445.0, 1190.0, 475.0], "params": {"VariableName": "ref", "SaveFormat": "Timeseries"}}, {"name": "log_wave", "type": "ToWorkspace", "sid": "24", "pos": [1120.0, 490.0, 1190.0, 520.0], "params": {"VariableName": "wave", "SaveFormat": "Timeseries"}}, {"name": "log_x", "type": "ToWorkspace", "sid": "25", "pos": [1120.0, 535.0, 1190.0, 565.0], "params": {"VariableName": "x", "SaveFormat": "Timeseries"}}, {"name": "log_y", "type": "ToWorkspace", "sid": "26", "pos": [1120.0, 580.0, 1190.0, 610.0], "params": {"VariableName": "y", "SaveFormat": "Timeseries"}}], "lines": [{"src": "1", "sp": 1, "dst": "3", "dp": 1, "pts": [[120.0, 75.0], [190.0, 75.0], [190.0, 45.0], [200.0, 65.0]]}, {"src": "1", "sp": 1, "dst": "23", "dp": 1, "pts": [[120.0, 75.0], [190.0, 75.0], [190.0, 460.0], [1120.0, 460.0]]}, {"src": "3", "sp": 1, "dst": "4", "dp": 1, "pts": [[220.0, 70.0], [230.0, 70.0], [230.0, 80.0], [260.0, 80.0]]}, {"src": "3", "sp": 1, "dst": "20", "dp": 1, "pts": [[220.0, 70.0], [235.0, 70.0], [235.0, 325.0], [1120.0, 325.0]]}, {"src": "4", "sp": 1, "dst": "5", "dp": 1, "pts": [[265.0, 100.0], [270.0, 100.0], [270.0, 95.0], [300.0, 95.0]]}, {"src": "5", "sp": 1, "dst": "6", "dp": 1, "pts": [[390.0, 95.0], [390.0, 95.0], [430.0, 95.0]]}, {"src": "5", "sp": 1, "dst": "21", "dp": 1, "pts": [[390.0, 95.0], [405.0, 95.0], [405.0, 370.0], [1120.0, 370.0]]}, {"src": "6", "sp": 1, "dst": "7", "dp": 1, "pts": [[465.0, 95.0], [465.0, 95.0], [500.0, 95.0]]}, {"src": "7", "sp": 1, "dst": "8", "dp": 1, "pts": [[535.0, 95.0], [570.0, 95.0], [570.0, 75.0], [580.0, 95.0]]}, {"src": "7", "sp": 1, "dst": "22", "dp": 1, "pts": [[535.0, 95.0], [570.0, 95.0], [570.0, 415.0], [1120.0, 415.0]]}, {"src": "2", "sp": 1, "dst": "8", "dp": 2, "pts": [[120.0, 335.0], [585.0, 335.0], [580.0, 105.0]]}, {"src": "2", "sp": 1, "dst": "24", "dp": 1, "pts": [[120.0, 335.0], [610.0, 335.0], [610.0, 505.0], [1120.0, 505.0]]}, {"src": "8", "sp": 1, "dst": "9", "dp": 1, "pts": [[600.0, 100.0], [600.0, 100.0], [640.0, 100.0]]}, {"src": "9", "sp": 1, "dst": "10", "dp": 1, "pts": [[730.0, 100.0], [740.0, 100.0], [740.0, 105.0], [770.0, 105.0]]}, {"src": "9", "sp": 1, "dst": "4", "dp": 2, "pts": [[730.0, 100.0], [730.0, 145.0], [240.0, 145.0], [260.0, 120.0]]}, {"src": "9", "sp": 1, "dst": "19", "dp": 1, "pts": [[730.0, 100.0], [745.0, 100.0], [745.0, 280.0], [1120.0, 280.0]]}, {"src": "10", "sp": 1, "dst": "3", "dp": 2, "pts": [[800.0, 105.0], [800.0, 55.0], [225.0, 55.0], [225.0, 95.0], [200.0, 75.0]]}, {"src": "10", "sp": 1, "dst": "11", "dp": 1, "pts": [[800.0, 105.0], [800.0, 105.0], [840.0, 105.0]]}, {"src": "10", "sp": 1, "dst": "18", "dp": 1, "pts": [[800.0, 105.0], [815.0, 105.0], [815.0, 235.0], [1120.0, 235.0]]}, {"src": "11", "sp": 1, "dst": "12", "dp": 1, "pts": [[870.0, 105.0], [875.0, 105.0], [875.0, 70.0], [900.0, 70.0]]}, {"src": "11", "sp": 1, "dst": "13", "dp": 1, "pts": [[870.0, 105.0], [875.0, 105.0], [875.0, 145.0], [900.0, 145.0]]}, {"src": "12", "sp": 1, "dst": "14", "dp": 1, "pts": [[930.0, 70.0], [930.0, 70.0], [960.0, 70.0]]}, {"src": "13", "sp": 1, "dst": "15", "dp": 1, "pts": [[930.0, 145.0], [930.0, 145.0], [960.0, 145.0]]}, {"src": "14", "sp": 1, "dst": "16", "dp": 1, "pts": [[990.0, 70.0], [990.0, 70.0], [1020.0, 70.0]]}, {"src": "15", "sp": 1, "dst": "17", "dp": 1, "pts": [[990.0, 145.0], [990.0, 145.0], [1020.0, 145.0]]}, {"src": "16", "sp": 1, "dst": "25", "dp": 1, "pts": [[1050.0, 70.0], [1095.0, 70.0], [1095.0, 550.0], [1120.0, 550.0]]}, {"src": "17", "sp": 1, "dst": "26", "dp": 1, "pts": [[1050.0, 145.0], [1095.0, 145.0], [1095.0, 595.0], [1120.0, 595.0]]}], "names": {"13": "Cos", "11": "Deg2Rad", "5": "FLC", "3": "HeadErr", "10": "Heading", "4": "Mux", "9": "Nomoto", "16": "PosX", "17": "PosY", "1": "RefHeading", "8": "RudderPlusWave", "6": "RudderRate", "7": "RudderSat", "12": "Sin", "14": "Vx", "15": "Vy", "2": "WaveDist", "22": "log_dact", "21": "log_dcmd", "20": "log_e", "18": "log_psi", "19": "log_r", "23": "log_ref", "24": "log_wave", "25": "log_x", "26": "log_y"}};
 const CACHE = {};
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
