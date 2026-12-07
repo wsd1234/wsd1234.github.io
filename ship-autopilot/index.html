@@ -63,6 +63,7 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <button id="tab-sim" class="on">Live simulation</button>
 <button id="tab-model">Simulink model</button>
 <button id="tab-code">MATLAB code</button>
+<button id="tab-slx">Simulink .slx</button>
 </div>
 <main>
 <section id="view-sim">
@@ -125,6 +126,17 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <div class="codebar" id="codeBar"></div>
 <pre class="code" id="codePre"></pre>
 <p class="flow">These are the exact scripts shipped in the submission (simulation/ folder). Run order in MATLAB: run_ship_sim → make_ship_video; open_ship opens the saved .slx. The browser engine on the first tab is a line-by-line mirror of build_fis_ship.m + build_ship_model.m.</p>
+</section>
+<section id="view-slx" hidden>
+<div class="card"><h3>ShipAutopilot.slx — block diagram parsed from the actual saved file</h3>
+<p class="flow" id="slxMeta"></p>
+<canvas id="cvSlx"></canvas>
+<p class="note" style="font-size:11.5px;color:#6b7a89;margin-top:8px">Block positions, types, parameters and signal lines below are read directly from simulink/systems/system_root.xml inside ShipAutopilot.slx (not a redrawn sketch). The original file ships in the submission package (simulation/ShipAutopilot.slx); open it in MATLAB with open_ship.m. Browsers cannot execute Simulink models — the Live simulation tab runs the equivalent JS engine instead.</p>
+</div>
+<h2 class="sec">Blocks and key parameters (as saved)</h2>
+<div class="card"><table><thead><tr><th><span>Block</span></th><th><span>Type</span></th><th><span>Key parameters</span></th></tr></thead><tbody id="slxBlocks"></tbody></table></div>
+<h2 class="sec">Signal connections (as saved)</h2>
+<div class="card"><table><thead><tr><th><span>#</span></th><th><span>From (output port)</span></th><th><span>To (input port)</span></th></tr></thead><tbody id="slxLines"></tbody></table></div>
 </section>
 <footer>
 Model: first-order Nomoto T·ṙ + r = K·(δ + δ_wave), T = 18 s, K = 0.35 s⁻¹; servo rate ±5°/s, position ±35°;
@@ -536,6 +548,7 @@ window.addEventListener('DOMContentLoaded', () => {
 <script>
 
 const FILES = ["build_fis_ship.m", "build_ship_model.m", "run_ship_sim.m", "make_ship_video.m"];
+const MODEL = {"file": "ShipAutopilot.slx", "bytes": 86397, "config": {"StartTime": "0.0", "StopTime": "100", "FixedStep": "0.01", "SolverName": "ode4"}, "blocks": [{"name": "Cos", "type": "Trigonometry", "sid": "13", "pos": [900.0, 130.0, 930.0, 160.0], "params": {"Operator": "cos"}}, {"name": "Deg2Rad", "type": "Gain", "sid": "11", "pos": [840.0, 90.0, 870.0, 120.0], "params": {"Gain": "pi/180"}}, {"name": "FLC", "type": "Reference", "sid": "5", "pos": [300.0, 70.0, 390.0, 120.0], "params": {"SourceBlock": "fuzblock/Fuzzy Logic \nController"}}, {"name": "HeadErr", "type": "Sum", "sid": "3", "pos": [200.0, 60.0, 220.0, 80.0], "params": {"Inputs": "+-"}}, {"name": "Heading", "type": "Integrator", "sid": "10", "pos": [770.0, 90.0, 800.0, 120.0], "params": {}}, {"name": "Mux", "type": "Mux", "sid": "4", "pos": [260.0, 60.0, 265.0, 140.0], "params": {"Inputs": "2"}}, {"name": "Nomoto", "type": "TransferFcn", "sid": "9", "pos": [640.0, 85.0, 730.0, 115.0], "params": {"Numerator": "[0.35]", "Denominator": "[18 1]"}}, {"name": "PosX", "type": "Integrator", "sid": "16", "pos": [1020.0, 55.0, 1050.0, 85.0], "params": {}}, {"name": "PosY", "type": "Integrator", "sid": "17", "pos": [1020.0, 130.0, 1050.0, 160.0], "params": {}}, {"name": "RefHeading", "type": "FromWorkspace", "sid": "1", "pos": [30.0, 59.0, 120.0, 91.0], "params": {"VariableName": "refTS"}}, {"name": "RudderPlusWave", "type": "Sum", "sid": "8", "pos": [580.0, 90.0, 600.0, 110.0], "params": {}}, {"name": "RudderRate", "type": "RateLimiter", "sid": "6", "pos": [430.0, 80.0, 465.0, 110.0], "params": {"RisingSlewLimit": "5", "FallingSlewLimit": "-5"}}, {"name": "RudderSat", "type": "Saturate", "sid": "7", "pos": [500.0, 80.0, 535.0, 110.0], "params": {"UpperLimit": "35", "LowerLimit": "-35"}}, {"name": "Sin", "type": "Trigonometry", "sid": "12", "pos": [900.0, 55.0, 930.0, 85.0], "params": {}}, {"name": "Vx", "type": "Gain", "sid": "14", "pos": [960.0, 55.0, 990.0, 85.0], "params": {"Gain": "6"}}, {"name": "Vy", "type": "Gain", "sid": "15", "pos": [960.0, 130.0, 990.0, 160.0], "params": {"Gain": "6"}}, {"name": "WaveDist", "type": "FromWorkspace", "sid": "2", "pos": [30.0, 319.0, 120.0, 351.0], "params": {"VariableName": "waveTS"}}, {"name": "log_dact", "type": "ToWorkspace", "sid": "22", "pos": [1120.0, 400.0, 1190.0, 430.0], "params": {"VariableName": "dact", "SaveFormat": "Timeseries"}}, {"name": "log_dcmd", "type": "ToWorkspace", "sid": "21", "pos": [1120.0, 355.0, 1190.0, 385.0], "params": {"VariableName": "dcmd", "SaveFormat": "Timeseries"}}, {"name": "log_e", "type": "ToWorkspace", "sid": "20", "pos": [1120.0, 310.0, 1190.0, 340.0], "params": {"VariableName": "e", "SaveFormat": "Timeseries"}}, {"name": "log_psi", "type": "ToWorkspace", "sid": "18", "pos": [1120.0, 220.0, 1190.0, 250.0], "params": {"VariableName": "psi", "SaveFormat": "Timeseries"}}, {"name": "log_r", "type": "ToWorkspace", "sid": "19", "pos": [1120.0, 265.0, 1190.0, 295.0], "params": {"VariableName": "r", "SaveFormat": "Timeseries"}}, {"name": "log_ref", "type": "ToWorkspace", "sid": "23", "pos": [1120.0, 445.0, 1190.0, 475.0], "params": {"VariableName": "ref", "SaveFormat": "Timeseries"}}, {"name": "log_wave", "type": "ToWorkspace", "sid": "24", "pos": [1120.0, 490.0, 1190.0, 520.0], "params": {"VariableName": "wave", "SaveFormat": "Timeseries"}}, {"name": "log_x", "type": "ToWorkspace", "sid": "25", "pos": [1120.0, 535.0, 1190.0, 565.0], "params": {"VariableName": "x", "SaveFormat": "Timeseries"}}, {"name": "log_y", "type": "ToWorkspace", "sid": "26", "pos": [1120.0, 580.0, 1190.0, 610.0], "params": {"VariableName": "y", "SaveFormat": "Timeseries"}}], "lines": [{"src": "1", "sp": 1, "dst": "3", "dp": 1, "pts": [[120.0, 75.0], [190.0, 75.0], [190.0, 45.0], [200.0, 65.0]]}, {"src": "1", "sp": 1, "dst": "23", "dp": 1, "pts": [[120.0, 75.0], [190.0, 75.0], [190.0, 460.0], [1120.0, 460.0]]}, {"src": "3", "sp": 1, "dst": "4", "dp": 1, "pts": [[220.0, 70.0], [230.0, 70.0], [230.0, 80.0], [260.0, 80.0]]}, {"src": "3", "sp": 1, "dst": "20", "dp": 1, "pts": [[220.0, 70.0], [235.0, 70.0], [235.0, 325.0], [1120.0, 325.0]]}, {"src": "4", "sp": 1, "dst": "5", "dp": 1, "pts": [[265.0, 100.0], [270.0, 100.0], [270.0, 95.0], [300.0, 95.0]]}, {"src": "5", "sp": 1, "dst": "6", "dp": 1, "pts": [[390.0, 95.0], [390.0, 95.0], [430.0, 95.0]]}, {"src": "5", "sp": 1, "dst": "21", "dp": 1, "pts": [[390.0, 95.0], [405.0, 95.0], [405.0, 370.0], [1120.0, 370.0]]}, {"src": "6", "sp": 1, "dst": "7", "dp": 1, "pts": [[465.0, 95.0], [465.0, 95.0], [500.0, 95.0]]}, {"src": "7", "sp": 1, "dst": "8", "dp": 1, "pts": [[535.0, 95.0], [570.0, 95.0], [570.0, 75.0], [580.0, 95.0]]}, {"src": "7", "sp": 1, "dst": "22", "dp": 1, "pts": [[535.0, 95.0], [570.0, 95.0], [570.0, 415.0], [1120.0, 415.0]]}, {"src": "2", "sp": 1, "dst": "8", "dp": 2, "pts": [[120.0, 335.0], [585.0, 335.0], [580.0, 105.0]]}, {"src": "2", "sp": 1, "dst": "24", "dp": 1, "pts": [[120.0, 335.0], [610.0, 335.0], [610.0, 505.0], [1120.0, 505.0]]}, {"src": "8", "sp": 1, "dst": "9", "dp": 1, "pts": [[600.0, 100.0], [600.0, 100.0], [640.0, 100.0]]}, {"src": "9", "sp": 1, "dst": "10", "dp": 1, "pts": [[730.0, 100.0], [740.0, 100.0], [740.0, 105.0], [770.0, 105.0]]}, {"src": "9", "sp": 1, "dst": "4", "dp": 2, "pts": [[730.0, 100.0], [730.0, 145.0], [240.0, 145.0], [260.0, 120.0]]}, {"src": "9", "sp": 1, "dst": "19", "dp": 1, "pts": [[730.0, 100.0], [745.0, 100.0], [745.0, 280.0], [1120.0, 280.0]]}, {"src": "10", "sp": 1, "dst": "3", "dp": 2, "pts": [[800.0, 105.0], [800.0, 55.0], [225.0, 55.0], [225.0, 95.0], [200.0, 75.0]]}, {"src": "10", "sp": 1, "dst": "11", "dp": 1, "pts": [[800.0, 105.0], [800.0, 105.0], [840.0, 105.0]]}, {"src": "10", "sp": 1, "dst": "18", "dp": 1, "pts": [[800.0, 105.0], [815.0, 105.0], [815.0, 235.0], [1120.0, 235.0]]}, {"src": "11", "sp": 1, "dst": "12", "dp": 1, "pts": [[870.0, 105.0], [875.0, 105.0], [875.0, 70.0], [900.0, 70.0]]}, {"src": "11", "sp": 1, "dst": "13", "dp": 1, "pts": [[870.0, 105.0], [875.0, 105.0], [875.0, 145.0], [900.0, 145.0]]}, {"src": "12", "sp": 1, "dst": "14", "dp": 1, "pts": [[930.0, 70.0], [930.0, 70.0], [960.0, 70.0]]}, {"src": "13", "sp": 1, "dst": "15", "dp": 1, "pts": [[930.0, 145.0], [930.0, 145.0], [960.0, 145.0]]}, {"src": "14", "sp": 1, "dst": "16", "dp": 1, "pts": [[990.0, 70.0], [990.0, 70.0], [1020.0, 70.0]]}, {"src": "15", "sp": 1, "dst": "17", "dp": 1, "pts": [[990.0, 145.0], [990.0, 145.0], [1020.0, 145.0]]}, {"src": "16", "sp": 1, "dst": "25", "dp": 1, "pts": [[1050.0, 70.0], [1095.0, 70.0], [1095.0, 550.0], [1120.0, 550.0]]}, {"src": "17", "sp": 1, "dst": "26", "dp": 1, "pts": [[1050.0, 145.0], [1095.0, 145.0], [1095.0, 595.0], [1120.0, 595.0]]}], "names": {"13": "Cos", "11": "Deg2Rad", "5": "FLC", "3": "HeadErr", "10": "Heading", "4": "Mux", "9": "Nomoto", "16": "PosX", "17": "PosY", "1": "RefHeading", "8": "RudderPlusWave", "6": "RudderRate", "7": "RudderSat", "12": "Sin", "14": "Vx", "15": "Vy", "2": "WaveDist", "22": "log_dact", "21": "log_dcmd", "20": "log_e", "18": "log_psi", "19": "log_r", "23": "log_ref", "24": "log_wave", "25": "log_x", "26": "log_y"}};
 const CACHE = {};
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function hl(src){
@@ -552,11 +565,61 @@ function showCode(name){
     .catch(() => { pre.textContent = 'Could not load ' + name + ' (open this page over http(s), e.g. the GitHub Pages link).'; });
 }
 function showView(v){
-  ['sim','model','code'].forEach(k=>{
+  ['sim','model','code','slx'].forEach(k=>{
     document.getElementById('view-'+k).hidden = (k!==v);
     document.getElementById('tab-'+k).classList.toggle('on', k===v);
   });
   if(location.hash !== '#'+v) history.replaceState(null,'','#'+v);
+}
+function drawSlx(){
+  const cv = document.getElementById('cvSlx');
+  cv.width = 1200; cv.height = 640;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fbfdff'; ctx.fillRect(0,0,cv.width,cv.height);
+  const B = MODEL.blocks;
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  B.forEach(b=>{minX=Math.min(minX,b.pos[0]);minY=Math.min(minY,b.pos[1]);maxX=Math.max(maxX,b.pos[2]);maxY=Math.max(maxY,b.pos[3]);});
+  const pad=26;
+  const sc=Math.min((cv.width-2*pad)/(maxX-minX),(cv.height-2*pad)/(maxY-minY));
+  const X=v=>pad+(v-minX)*sc, Y=v=>pad+(v-minY)*sc;
+  const bySid={}; B.forEach(b=>bySid[b.sid]=b);
+  // lines first
+  ctx.lineWidth=1.2; ctx.strokeStyle='#5a6b7d'; ctx.fillStyle='#5a6b7d';
+  MODEL.lines.forEach(L=>{
+    const pts=(L.pts||[]).map(p=>[X(p[0]),Y(p[1])]);
+    if(pts.length<2) return;
+    ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
+    const a=pts[pts.length-2], b2=pts[pts.length-1];
+    const ang=Math.atan2(b2[1]-a[1],b2[0]-a[0]);
+    ctx.beginPath(); ctx.moveTo(b2[0],b2[1]);
+    ctx.lineTo(b2[0]-7*Math.cos(ang-0.4),b2[1]-7*Math.sin(ang-0.4));
+    ctx.lineTo(b2[0]-7*Math.cos(ang+0.4),b2[1]-7*Math.sin(ang+0.4));
+    ctx.closePath(); ctx.fill();
+  });
+  // blocks
+  B.forEach(b=>{
+    const x=X(b.pos[0]), y=Y(b.pos[1]), w=(b.pos[2]-b.pos[0])*sc, h=(b.pos[3]-b.pos[1])*sc;
+    ctx.fillStyle='#ffffff'; ctx.strokeStyle='#1F3864'; ctx.lineWidth=1.3;
+    ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h);
+    if(w>=52&&h>=24){
+      ctx.fillStyle='#6b7a89'; ctx.font='8.5px Calibri, sans-serif'; ctx.textAlign='center';
+      ctx.fillText(b.type, x+w/2, y+h/2+3);
+    }
+    ctx.fillStyle='#1F3864'; ctx.font='bold 10px Calibri, sans-serif'; ctx.textAlign='center';
+    ctx.fillText(b.name, x+w/2, y+h+11);
+  });
+  document.getElementById('slxMeta').textContent =
+    MODEL.file + ' · ' + (MODEL.bytes/1024).toFixed(1) + ' KB · ' + B.length + ' blocks · ' + MODEL.lines.length +
+    ' signal lines · simulation settings: start ' + (MODEL.config.StartTime||'0') + ' s, stop ' + (MODEL.config.StopTime||'100') +
+    ' s, fixed step ' + (MODEL.config.FixedStep||'0.01') + ' s';
+  document.getElementById('slxBlocks').innerHTML = B.map(b=>{
+    const ps=Object.entries(b.params||{}).map(kv=>kv[0]+' = '+kv[1]).join('; ')||'—';
+    return '<tr><td><span>'+b.name+'</span></td><td><span>'+b.type+'</span></td><td><span>'+ps+'</span></td></tr>';
+  }).join('');
+  document.getElementById('slxLines').innerHTML = MODEL.lines.map((L,i)=>{
+    const s=bySid[L.src], d=bySid[L.dst];
+    return '<tr><td><span>'+(i+1)+'</span></td><td><span>'+s.name+' : out'+L.sp+'</span></td><td><span>'+d.name+' : in'+L.dp+'</span></td></tr>';
+  }).join('');
 }
 window.addEventListener('DOMContentLoaded', ()=>{
   const bar = document.getElementById('codeBar');
@@ -565,10 +628,11 @@ window.addEventListener('DOMContentLoaded', ()=>{
     b.addEventListener('click',()=>showCode(n)); bar.appendChild(b);
   });
   showCode(FILES[0]);
-  ['sim','model','code'].forEach(k=>document.getElementById('tab-'+k).addEventListener('click',()=>showView(k)));
+  ['sim','model','code','slx'].forEach(k=>document.getElementById('tab-'+k).addEventListener('click',()=>showView(k)));
+  drawSlx();
   const h=(location.hash||'#sim').slice(1);
-  showView(['sim','model','code'].includes(h)?h:'sim');
-  window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sim','model','code'].includes(v))showView(v);});
+  showView(['sim','model','code','slx'].includes(h)?h:'sim');
+  window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sim','model','code','slx'].includes(v))showView(v);});
 });
 
 </script>
