@@ -64,6 +64,8 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <button id="tab-model">Simulink model</button>
 <button id="tab-code">MATLAB code</button>
 <button id="tab-slx">Simulink .slx</button>
+<button id="tab-demo">Demo video</button>
+<button id="tab-ppt">Ship_Auto_Pilot PPT</button>
 </div>
 <main>
 <section id="view-sim">
@@ -139,6 +141,21 @@ p.flow{font-size:13px;line-height:1.7;color:#404040;margin:10px 0}
 <div class="card"><table><thead><tr><th><span>Block</span></th><th><span>Type</span></th><th><span>Key parameters</span></th></tr></thead><tbody id="slxBlocks"></tbody></table></div>
 <h2 class="sec">Signal connections (as saved)</h2>
 <div class="card"><table><thead><tr><th><span>#</span></th><th><span>From (output port)</span></th><th><span>To (input port)</span></th></tr></thead><tbody id="slxLines"></tbody></table></div>
+</section>
+<section id="view-demo" hidden>
+<div class="card"><h3>Demo video — closed-loop MATLAB/Simulink run (screen recording)</h3>
+<video controls preload="metadata" style="width:100%;border:1px solid #dfe6ee;border-radius:6px;background:#000" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/RcmgbQmnTo9EY2xfmyHcGyJqnFh"></video>
+<p class="flow">The recording shows the submitted Simulink model running live: course keeping in waves for the first thirty seconds, then a twenty-degree course change, with the rudder command, actual rudder and wave disturbance logged together. The same video is embedded in slide fourteen of the report PPT.</p>
+<p class="flow"><a href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/RcmgbQmnTo9EY2xfmyHcGyJqnFh" download style="display:inline-block;background:#0072BD;color:#fff;border-radius:6px;padding:8px 16px;font-size:14px;font-weight:600;text-decoration:none">Download Demo_Project.mp4</a></p>
+</div>
+</section>
+<section id="view-ppt" hidden>
+<div class="card"><h3>Ship_Auto_Pilot — project report PPT (sixteen slides, demo video embedded on slide fourteen)</h3>
+<p class="flow"><a href="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/EBLXbDq8Von3dOxd0oTc7zbUnnf" download style="display:inline-block;background:#0072BD;color:#fff;border-radius:6px;padding:8px 16px;font-size:14px;font-weight:600;text-decoration:none">Download AutoPilot_Project.pptx</a>
+<a href="https://my.feishu.cn/file/TIXjb6737opFNZxihdLc1jjmnLf" target="_blank" rel="noopener" style="display:inline-block;background:#5a6b7d;color:#fff;border-radius:6px;padding:8px 16px;font-size:14px;font-weight:600;text-decoration:none;margin-left:8px">Online preview</a></p>
+<p class="flow">Slide order: 1 cover; 2 contents; 3 background and existing problem; 4 idea of solution and system design; 5 Simulink implementation; 6 stage one fuzzification; 7 membership functions of the inputs; 8 membership function definitions and output; 9 stage two rule evaluation; 10 stage three aggregation; 11 stage four defuzzification; 12 results and performance; 13 conclusion and core impact; 14 demo video and project links; 15 references; 16 thank you.</p>
+<p class="flow">The file is the submitted English report deck with the demo video embedded, so it plays offline in PowerPoint without any network link.</p>
+</div>
 </section>
 <footer>
 Model: first-order Nomoto T·ṙ + r = K·(δ + δ_wave), T = 18 s, K = 0.35 s⁻¹; servo rate ±5°/s, position ±35°;
@@ -585,7 +602,7 @@ function showCode(name){
     .catch(() => { pre.textContent = 'Could not load ' + name + ' (open this page over http(s), e.g. the GitHub Pages link).'; });
 }
 function showView(v){
-  ['sim','model','code','slx'].forEach(k=>{
+  ['sim','model','code','slx','demo','ppt'].forEach(k=>{
     document.getElementById('view-'+k).hidden = (k!==v);
     document.getElementById('tab-'+k).classList.toggle('on', k===v);
   });
@@ -648,11 +665,11 @@ window.addEventListener('DOMContentLoaded', ()=>{
     b.addEventListener('click',()=>showCode(n)); bar.appendChild(b);
   });
   showCode(FILES[0]);
-  ['sim','model','code','slx'].forEach(k=>document.getElementById('tab-'+k).addEventListener('click',()=>showView(k)));
+  ['sim','model','code','slx','demo','ppt'].forEach(k=>document.getElementById('tab-'+k).addEventListener('click',()=>showView(k)));
   drawSlx();
   const h=(location.hash||'#sim').slice(1);
-  showView(['sim','model','code','slx'].includes(h)?h:'sim');
-  window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sim','model','code','slx'].includes(v))showView(v);});
+  showView(['sim','model','code','slx','demo','ppt'].includes(h)?h:'sim');
+  window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['sim','model','code','slx','demo','ppt'].includes(v))showView(v);});
 });
 
 </script>
